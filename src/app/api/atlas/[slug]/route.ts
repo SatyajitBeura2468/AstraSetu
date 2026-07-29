@@ -7,8 +7,8 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-    const object = staticDataProvider.getAtlasObject(slug);
-    if (!object) return fail("Object not found", 404);
+    const object = await staticDataProvider.getAtlasObject(slug);
+    if (!object.data) return fail("Object not found", 404, "atlas_object_not_found");
     return ok(object);
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Unable to load atlas object");

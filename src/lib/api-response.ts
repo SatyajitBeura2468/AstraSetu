@@ -5,18 +5,18 @@ export function ok<T>(data: T, init?: ResponseInit) {
     {
       ok: true,
       data,
-      generatedAt: new Date().toISOString(),
+      servedAt: new Date().toISOString(),
     },
     init,
   );
 }
 
-export function fail(message: string, status = 500) {
+export function fail(message: string, status = 500, code = "request_failed") {
   return NextResponse.json(
     {
       ok: false,
-      error: message,
-      generatedAt: new Date().toISOString(),
+      error: { code, message },
+      servedAt: new Date().toISOString(),
     },
     { status },
   );

@@ -1,4 +1,4 @@
-import { staticDataProvider } from "@/data/providers/static-provider";
+import { astraDataProvider } from "@/data/providers/registry";
 import { fail, ok } from "@/lib/api-response";
 
 export async function GET(
@@ -7,8 +7,8 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-    const mission = staticDataProvider.getMission(slug);
-    if (!mission) return fail("Mission not found", 404);
+    const mission = await astraDataProvider.getMission(slug);
+    if (!mission.data) return fail("Mission not found", 404, "mission_not_found");
     return ok(mission);
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Unable to load mission");
