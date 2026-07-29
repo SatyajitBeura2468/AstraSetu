@@ -1,23 +1,17 @@
-# Future Roadmap
+# Roadmap
 
-## Near Term
+## Near term
 
-- Add deployment screenshots and visual QA baselines.
-- Expand celestial objects and missions with more citations.
-- Add saved simulation detail pages.
-- Add richer notebook templates for observations and experiments.
+- Add pinned, versioned production screenshots after the live deployment is verified.
+- Expand fixed-coordinate deep-sky objects with cited catalogue identifiers.
+- Add provider contract tests with recorded schemas and explicit degradation fixtures.
+- Add a dedicated observation-log editor and printable field plan.
 
-## Medium Term
+## Later, only with a clear user need
 
-- Add optional user authentication.
-- Add cloud sync through Supabase or PostgreSQL.
-- Add verified astronomy event APIs.
-- Add verified mission update providers.
-- Add classroom quest packs.
+- Optional encrypted cross-device notebook sync without making accounts mandatory.
+- Institution-curated quest packs.
+- Higher-fidelity satellite illumination and shadow geometry.
+- Research-grade simulations kept clearly separate from the educational models.
 
-## Long Term
-
-- Add AI-assisted learning guidance with strict source boundaries.
-- Add institution dashboards.
-- Add collaborative research notebooks.
-- Add more advanced physics engines and validated astronomical calculations.
+Cloud accounts, AI summaries, and social dashboards are intentionally not assumed. The anonymous local-first observatory remains the default product.

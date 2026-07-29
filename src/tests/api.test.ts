@@ -13,17 +13,17 @@ describe("api route response shapes", () => {
   });
 
   it("returns atlas object list", async () => {
-    const response = atlasGet();
+    const response = await atlasGet();
     const body = await response.json();
     expect(body.ok).toBe(true);
-    expect(body.data.length).toBeGreaterThan(3);
+    expect(body.data.data.length).toBeGreaterThan(3);
   });
 
   it("returns a sky planner payload", async () => {
-    const response = skyGet(new Request("https://astrasetu.local/api/sky?date=2026-06-25T18:00:00.000Z"));
+    const response = await skyGet(new Request("https://astrasetu.local/api/sky?date=2026-06-25T18:00:00.000Z"));
     const body = await response.json();
     expect(body.ok).toBe(true);
-    expect(body.data.moon.label).toEqual(expect.any(String));
-    expect(body.data.status).toBe("Local calculation");
+    expect(body.data.data.moon.label).toEqual(expect.any(String));
+    expect(body.data.freshness).toBe("calculated-now");
   });
 });

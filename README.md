@@ -1,120 +1,68 @@
 <h1 align="center">AstraSetu</h1>
 
 <p align="center">
-  AstraSetu is India's Interactive Space Science and Mission Exploration Platform. It is a local-first flagship web application for exploring celestial objects, Indian and global missions, educational simulations, night-sky planning, research notes, and learning quests.
+  A local-first living observatory connecting observer-aware sky planning, launch windows, space weather, mission history, educational simulations, and a private field notebook.
 </p>
 
 <p align="center">
-  <a href="https://astra-setu.vercel.app">
-    <img src="https://img.shields.io/badge/Launch%20AstraSetu-Enter%20the%20Observatory-102A43?style=for-the-badge&logo=rocket&logoColor=white&labelColor=0B1828" alt="Launch AstraSetu — Enter the Observatory" />
-  </a>
+  <a href="https://astra-setu.vercel.app"><strong>Open AstraSetu</strong></a>
 </p>
 
-<p align="center">
-  <a href="https://astra-setu.vercel.app">https://astra-setu.vercel.app</a>
-</p>
+## What is now real
 
-## Core Features
+- Command Deck assembles a sourced observer timeline from local astronomy, weather, space weather, launches, satellite elements, Earth imagery, and local activity.
+- Night Observatory calculates altitude/azimuth, rise/set, twilight, Moon separation, weighted object scores, weather factors, and bounded ISS/AstroSat pass geometry.
+- Mission Control separates Launch Library 2 schedules from the curated historical archive and exports source-linked calendar events.
+- Cosmic Atlas adds current observer context without replacing its curated science reference.
+- Simulation Lab has five deterministic educational models, play/pause, time scale, presets, comparison state, and notebook handoff.
+- Progress is derived from real dated actions and stored locally with versioned migration.
+- Settings provides explicit validated saves, geolocation only on request, provider health, cache controls, safe import, complete export, data saver, contrast, reduced motion, and observer red mode.
+- Mobile uses five fixed primary destinations plus a keyboard-contained More sheet.
+- The production service worker caches the route shell and successful API snapshots for honest offline continuity.
 
-- Cinematic launch route with first-visit boot sequence, skip intro, discovery ticker, and persistent intro dismissal.
-- Command Deck with daily briefing, featured mission, tonight's sky, simulation dock, daily discovery object, explorer progress, and global command palette.
-- Cosmic Atlas with filters, searchable object field, object inspector, discovery/save actions, and relationship mapping.
-- Mission Control with category filters, timeline selection, trajectory visuals, URL-backed selected mission state, and saved missions.
-- Simulation Lab with five working educational models: Gravity Forge, Orbit Builder, Exoplanet Transit Lab, Gravitational Lens Lab, and Stellar Evolution Explorer.
-- Night Observatory with local moon phase calculation, date/time planning, visible-object suggestions, event radar, and observer mode.
-- Research Notebook with local create/edit/delete, linked objects, tags, JSON export, and JSON import.
-- Learning Quests with constellation-style progress, route-linked checkpoints, local completion, and achievements.
-- Settings for profile, observatory location, reduced motion, high contrast, data export, reset, and data transparency.
-- API routes for health, briefing, atlas, missions, events, quests, and sky planning.
+## Data contract
 
-## Technology
+All providers return a typed envelope containing provenance, observed/fetched/source-updated timestamps, freshness class, cache age, provider health, stale/fallback state, and a public warning. Upstream JSON is Zod-validated and protected by timeouts, one transient retry, server caching, and last-good fallback.
 
-- Next.js App Router
-- TypeScript
-- Tailwind CSS with CSS-variable design tokens
-- Framer Motion for purposeful motion
-- Zustand local persistence
-- Zod-ready typed architecture and typed provider contracts
-- Lucide React icons
-- astronomy-engine for local moon phase calculations
-- Vitest and React Testing Library
-- GitHub Actions CI
+See [data sources](docs/data-sources.md) for exact providers, cache windows, caveats, and fallbacks.
 
-## Project Structure
+## Stack
 
-```text
-src/
-  app/                 App Router routes and API handlers
-  components/          Shared UI, navigation, scene, chart, and feedback systems
-  data/                Seed data and provider contracts
-  features/            Route-specific product experiences
-  lib/                 Simulations, notebook, sky, search, and API helpers
-  store/               Local-first Zustand state
-  tests/               Vitest coverage
-public/
-  concepts/            Generated visual direction concepts
-docs/                  Architecture, design, data, roadmap, and testing notes
-```
+Next.js 15.5.21, React 19, TypeScript, Tailwind CSS, Zustand, Zod, astronomy-engine, satellite.js, Framer Motion, Vitest, Playwright, and axe.
 
-## Development
+## Local development
+
+Node 22 is the supported runtime.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+No secret is required. Copy `.env.example` only for an optional Launch Library 2 key or protected maintenance revalidation.
 
-## Validation
+## Release gates
 
 ```bash
 npm run typecheck
 npm run lint
-npm run test
+npm test
 npm run build
+npm run analyze:bundle
+npm run test:e2e
+npm run test:a11y
 ```
 
-CI runs install, lint, tests, and production build on pushes and pull requests to `main`.
+CI runs the same type, lint, unit, build, Chromium flow, and accessibility gates.
 
-## Deployment
+## Truthful limitations
 
-AstraSetu is publicly deployed on Vercel and available at [astra-setu.vercel.app](https://astra-setu.vercel.app). The production application uses the standard Next.js deployment workflow and requires no environment variables or secrets for version one.
+- Satellite passes are geometry estimates from orbital elements, not visibility guarantees.
+- Launch schedules can move and must be verified with the linked provider before travel.
+- Low-latitude aurora claims are not inferred from global space-weather indices.
+- Atlas and historical mission narratives are curated references.
+- Simulations explain relationships; they are not mission-grade solvers.
+- External providers can fail. AstraSetu labels cached/static fallback instead of presenting it as live.
+- Explorer data is local to the browser and is not cloud-synced.
 
-Vercel builds and serves the application directly from the repository's `main` branch. The deployment can be opened at any time from the live application link above.
-
-## Data Transparency
-
-AstraSetu v1 does not invent live facts. Data surfaces are labelled as:
-
-- Verified static data
-- Educational simulation
-- Demo data
-- Seeded event data
-- Local calculation
-- Future live integration
-
-Seeded data demonstrates product behavior. Local calculations are deterministic browser/server calculations. Future verified APIs can be added through the provider layer.
-
-## Current Limitations
-
-- The platform is local-first; profiles and notebooks are not cloud synced.
-- Mission and object data are curated static references, not live feeds.
-- Observatory event radar includes clearly labelled seeded and future-live entries.
-- Simulations are educational models, not mission-grade numerical solvers.
-
-## Future Roadmap
-
-- Verified astronomy and mission data integrations.
-- Supabase/PostgreSQL persistence.
-- Authentication and cloud-synced explorer profiles.
-- AI-guided learning and notebook summaries.
-- School or institution dashboards.
-- More advanced simulation engines and verified observatory planning.
-
-## Screenshots
-
-Generated concept references live in `public/concepts/`. Add production screenshots here after deployment.
-
-## Contribution Guidance
-
-Preserve AstraSetu's visual quality, data labels, accessibility, and local-first behavior. Do not reduce routes to placeholders or generic dashboards. Run validation before opening changes.
+Architecture, testing, visual design, and roadmap notes live in [`docs/`](docs/).

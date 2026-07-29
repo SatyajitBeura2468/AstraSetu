@@ -1,20 +1,17 @@
-# Data Sources
+# Data sources and freshness policy
 
-AstraSetu v1 is intentionally transparent about data.
+| Domain | Source | Normal cache | Fallback |
+| --- | --- | ---: | --- |
+| Sun, Moon, planets, twilight | `astronomy-engine` local calculation | 60 seconds | Recalculate without weather |
+| Observing weather | Open-Meteo Forecast API | 20 minutes | Last-good, then explicitly poor static conditions |
+| Space weather | NOAA SWPC JSON products | 8–10 minutes | Last-good, then unavailable/quiet-safe static record |
+| Launch windows | Launch Library 2 v2.3.0 | 30 minutes | Last-good, then empty list |
+| ISS and AstroSat elements | CelesTrak OMM JSON | 60–90 minutes | Last-good, then empty list |
+| Earth imagery | NASA EPIC natural imagery | 24 hours | Last-good, then no image |
+| Atlas and mission archive | AstraSetu curated catalogue | 30 days | Bundled catalogue |
 
-## Labels
+Satellite passes are geometry calculations from element sets. They do not guarantee naked-eye visibility. Launch windows are schedules, not guarantees. NOAA’s planetary indices do not imply local aurora visibility at low latitudes. NASA imagery is shown only with source and capture metadata.
 
-- Verified static data: stable curated reference facts.
-- Educational simulation: deterministic learning models.
-- Demo data: product state and seeded profile behavior.
-- Seeded event data: illustrative planning prompts.
-- Local calculation: deterministic calculations from date/location inputs.
-- Future live integration: places designed for verified APIs later.
+The provider registry never silently upgrades fallback data into “live” data. UI freshness controls expose source, observed/fetched timestamps, cache age, and warnings.
 
-## Current Sources
-
-The first version uses curated static seed data in `src/data/astrasetu.ts` and local calculations in `src/lib/sky.ts`. It does not claim real-time mission status, live observatory weather, live sky events, or current launch schedules.
-
-## Future Sources
-
-Future live providers should include source citations, freshness timestamps, cache policy, and fallback behavior. Routes should continue showing source labels even after live data arrives.
+Optional environment variables are documented in `.env.example`.
