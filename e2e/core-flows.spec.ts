@@ -1,16 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("primary route and observatory flow", async ({ page }) => {
+test("primary route and observatory flow", async ({ page }, testInfo) => {
   await page.goto("/command");
-  await expect(page.getByRole("heading", { name: "Command Deck" })).toBeVisible();
-  await expect(page.getByText("Your observatory timeline")).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("link", { name: /Plan tonight/i }).click();
-  await expect(page.getByRole("heading", { name: "Night Observatory" })).toBeVisible();
-  await page.getByRole("button", { name: "Calculate plan" }).click();
-  await expect(page.getByText("Tonight's field")).toBeVisible({ timeout: 45_000 });
-  await page.getByRole("button", { name: "observe", exact: true }).click();
-  await expect(page.getByText(/Field console · red light/i)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AstraSetu Command Deck" })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /Moon is/i })).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("link", { name: "Observe the Moon" }).click();
+  await expect(page.locator(".obs-dome")).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("button", {
+    name: testInfo.project.name.includes("mobile") ? /Create Observation Plan/ : "Log plan to Notebook",
+  }).click();
+  await expect(page.getByText("Notebook entry saved")).toBeVisible();
 });
 
 test("mobile navigation is bounded and more sheet is keyboard accessible", async ({
@@ -21,9 +21,9 @@ test("mobile navigation is bounded and more sheet is keyboard accessible", async
   const navigation = page.getByRole("navigation", { name: "Primary mobile" });
   await expect(navigation.getByRole("link")).toHaveCount(5);
   await page.getByRole("button", { name: "Open more navigation" }).click();
-  await expect(page.getByRole("dialog", { name: "More instruments" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "More" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "More instruments" })).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "More" })).toBeHidden();
 });
 
 test("settings uses one explicit preference save", async ({ page }) => {
@@ -38,7 +38,8 @@ test("@a11y command and observatory have no serious axe violations", async ({
 }) => {
   for (const route of ["/command", "/observatory"]) {
     await page.goto(route);
-    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator("h1")).toBeAttached();
+    await expect(page.locator(route === "/command" ? ".cmd-timeline article" : ".obs-dome").first()).toBeVisible({ timeout: 45_000 });
     const result = await new AxeBuilder({ page })
       .disableRules(["color-contrast"])
       .withTags(["wcag2a", "wcag2aa"])

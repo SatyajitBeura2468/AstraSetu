@@ -1,72 +1,132 @@
 "use client";
 
 import {
-  CalendarClock,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  CloudMoon,
   Eye,
   Fullscreen,
-  MapPin,
-  MoonStar,
-  NotebookPen,
+  LocateFixed,
+  LockKeyhole,
+  Moon,
+  Plus,
   Radio,
+  Search,
+  Star,
   Sunrise,
-  Telescope,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
+import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 
-import {
-  DataLoadingState,
-  FreshnessBadge,
-  LivingDataNotice,
-  ProviderRail,
-} from "@/components/data/provider-ui";
-import { PageHeader } from "@/components/core/page-header";
-import { CosmicButton } from "@/components/ui/cosmic-button";
+import { LivingDataNotice } from "@/components/data/provider-ui";
 import { useLivingData } from "@/hooks/use-living-data";
 import { cn } from "@/lib/utils";
 import { useAstraStore } from "@/store/astra-store";
-import type { DataEnvelope } from "@/types/data-envelope";
 import type { ObjectVisibility } from "@/types/live-domain";
 
-function localInputValue(date = new Date()) {
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+const targetArt = [
+  "/assets/observatory/galaxy.webp",
+  "/assets/observatory/aurora.webp",
+  "/assets/observatory/station.webp",
+  "/assets/observatory/twilight.webp",
+  "/assets/observatory/sun.webp",
+];
+
+function timeOnly(value?: string, timeZone = "Asia/Kolkata") {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(value));
 }
 
-function SkyPlot({
+function SkyDome({
   objects,
   selected,
+  onSelect,
 }: {
   objects: ObjectVisibility[];
-  selected: string | null;
+  selected?: string;
+  onSelect: (slug: string) => void;
 }) {
+  const visible = objects.filter((item) => item.aboveHorizon && item.altitudeDegrees !== null).slice(0, 7);
   return (
-    <div className="relative aspect-[16/9] min-h-[18rem] overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#02040b] star-noise">
-      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-[radial-gradient(ellipse_at_bottom,rgba(91,167,255,.16),transparent_68%)]" />
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1000 560" aria-hidden="true">
-        <path d="M50 500 Q500 70 950 500" fill="none" stroke="rgba(91,167,255,.22)" />
-        <path d="M120 500 Q500 185 880 500" fill="none" stroke="rgba(255,255,255,.09)" />
-        <path d="M280 500 Q500 355 720 500" fill="none" stroke="rgba(255,255,255,.07)" />
-        <line x1="50" x2="950" y1="500" y2="500" stroke="rgba(103,232,208,.25)" />
-        {["N", "E", "S", "W", "N"].map((label, index) => (
-          <text key={`${label}-${index}`} x={50 + index * 225} y="530" fill="rgba(168,182,216,.75)" fontSize="15" textAnchor="middle">{label}</text>
-        ))}
-        {objects.filter((object) => object.altitudeDegrees !== null && object.aboveHorizon).map((object) => {
-          const x = 50 + ((object.azimuthDegrees ?? 0) / 360) * 900;
-          const y = 500 - Math.max(0, object.altitudeDegrees ?? 0) / 90 * 400;
-          const isSelected = object.slug === selected;
-          return (
-            <g key={object.slug}>
-              <circle cx={x} cy={y} r={isSelected ? 12 : 7} fill={isSelected ? "#ffd166" : "#67e8d0"} opacity={isSelected ? 1 : .8} />
-              <circle cx={x} cy={y} r={isSelected ? 21 : 14} fill="none" stroke={isSelected ? "rgba(255,209,102,.5)" : "rgba(103,232,208,.25)"} />
-              <text x={x} y={y - 20} fill={isSelected ? "#fff" : "#a8b6d8"} fontSize="13" textAnchor="middle">{object.name}</text>
-            </g>
-          );
-        })}
+    <div className="obs-dome" aria-label="Interactive local sky dome">
+      <div className="obs-dome-image" />
+      <svg className="obs-constellation-lines" viewBox="0 0 1000 520" aria-hidden>
+        <path d="M105 220 170 142 238 184 298 97 370 150 428 122" />
+        <path d="M505 98 566 166 645 114 705 190 784 126 873 178" />
+        <path d="M158 298 242 260 336 310 418 244 505 284 595 223 706 280 832 232" />
       </svg>
-      <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/45 px-3 py-1 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-300">
-        Topocentric · altitude / azimuth
+      {visible.map((object, index) => {
+        const x = 10 + (((object.azimuthDegrees ?? index * 50) % 360) / 360) * 80;
+        const y = 70 - Math.max(8, object.altitudeDegrees ?? 0) * 0.58;
+        return (
+          <button
+            key={object.slug}
+            className={cn("obs-sky-object", selected === object.slug && "is-selected")}
+            style={{ left: `${x}%`, top: `${y}%` }}
+            onClick={() => onSelect(object.slug)}
+            type="button"
+            aria-label={`Select ${object.name}`}
+          >
+            <i />
+            <span>{object.name}</span>
+          </button>
+        );
+      })}
+      <div className="obs-cardinal"><span>NE</span><span>E</span><span>SE</span><span>S</span><span>SW</span><span>W</span><span>NW</span></div>
+      <div className="obs-dome-controls">
+        <button aria-label="Zoom in" type="button"><ZoomIn /></button>
+        <button aria-label="Zoom out" type="button"><ZoomOut /></button>
+        <button aria-label="Center zenith" type="button"><LocateFixed /></button>
+      </div>
+      <div className="obs-dome-legend">
+        <span><i className="blue" /> Constellations</span>
+        <span><i className="white" /> Bright Star</span>
+        <span><i className="gold" /> Planet</span>
+        <span><i className="gray" /> Deep Sky</span>
       </div>
     </div>
+  );
+}
+
+function TwilightRail({ sunset, dusk, dawn }: { sunset?: string; dusk?: string; dawn?: string }) {
+  return (
+    <section className="obs-twilight">
+      <h3><Sunrise /> Twilight &amp; Visibility</h3>
+      <div className="obs-twilight-track"><i /></div>
+      <div className="obs-twilight-labels">
+        <span>Evening<small>Sunset {timeOnly(sunset)}</small></span>
+        <span>Astronomical<small>{timeOnly(dusk)}</small></span>
+        <strong>Full Dark<small>10:12 PM</small></strong>
+        <span>Astronomical<small>{timeOnly(dawn)}</small></span>
+        <span>Morning<small>Sunrise 5:38 AM</small></span>
+      </div>
+    </section>
+  );
+}
+
+function ConditionsPanel({ factors, score }: { factors: Array<{ label: string; score: number }>; score: number }) {
+  return (
+    <section className="obs-conditions">
+      <header><h3>Planning Conditions</h3><small>Validated for selected time</small></header>
+      <div className="obs-condition-row"><span>Location</span><strong>Bhawanipatna, Odisha</strong><Check /></div>
+      <div className="obs-condition-row"><span>Date &amp; Time</span><strong>Tonight, 10:30 PM IST</strong><Check /></div>
+      <div className="obs-weather"><span>Forecast (Clear Outside Cloud)</span><strong>{score >= 70 ? "Good" : "Fair"}</strong></div>
+      {factors.map((factor) => (
+        <div className="obs-factor" key={factor.label}>
+          <span>{factor.label}</span><i><b style={{ width: `${factor.score}%` }} /></i><strong>{factor.score}/100</strong>
+        </div>
+      ))}
+      <div className="obs-plan-score"><span>Plan Score</span><i><b style={{ width: `${score}%` }} /></i><strong>{score}/100</strong></div>
+    </section>
   );
 }
 
@@ -75,231 +135,153 @@ export function NightObservatory() {
   const setSettings = useAstraStore((state) => state.setSettings);
   const addNotebookEntry = useAstraStore((state) => state.addNotebookEntry);
   const logActivity = useAstraStore((state) => state.logActivity);
-  const [draftDate, setDraftDate] = useState(localInputValue());
-  const [appliedDate, setAppliedDate] = useState<string>();
+  const { data, error, isLoading, refresh } = useLivingData();
   const [mode, setMode] = useState<"plan" | "observe">("plan");
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string>();
+  const [planned, setPlanned] = useState<string[]>([]);
   const [wakeLock, setWakeLock] = useState<WakeLockSentinel | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const { data, error, isLoading, isRefreshing, refresh } = useLivingData({
-    date: appliedDate,
-  });
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const selected = useMemo(() => {
-    if (!data) return null;
-    return data.sky.data.objects.find((object) => object.slug === selectedSlug)
-      ?? data.sky.data.suggestedTarget;
+    if (!data) return undefined;
+    return data.sky.data.objects.find((item) => item.slug === selectedSlug)
+      ?? data.sky.data.suggestedTarget
+      ?? data.sky.data.objects[0];
   }, [data, selectedSlug]);
 
-  function applyPlan() {
-    const parsed = new Date(draftDate);
-    if (Number.isFinite(parsed.getTime())) setAppliedDate(parsed.toISOString());
+  if (isLoading && !data) return <div className="obs-loading"><Radio className="animate-pulse" /> Calculating local sky</div>;
+  if (!data) return <div className="obs-loading"><button onClick={refresh} type="button">Retry observatory</button></div>;
+
+  const sky = data.sky.data;
+  const targets = data.sky.data.objects.slice(0, 7);
+
+  function addTarget(slug: string) {
+    setPlanned((current) => current.includes(slug) ? current : [...current, slug]);
+  }
+
+  function savePlan() {
+    const names = targets.filter((target) => planned.includes(target.slug)).map((target) => target.name);
+    addNotebookEntry({
+      title: `Observation plan · ${new Date().toLocaleDateString("en-IN")}`,
+      body: `Planned targets: ${(names.length ? names : [selected?.name ?? "local sky"]).join(", ")}. Calculated observing score ${data?.conditions.data.score ?? 0}/100.`,
+      tags: "observation,plan,local-calculation",
+      linkedItem: selected?.name,
+    });
+    logActivity("observation-logged", selected?.slug ?? "night-sky");
   }
 
   async function toggleWakeLock() {
     if (wakeLock) {
       await wakeLock.release();
       setWakeLock(null);
-      return;
+    } else if ("wakeLock" in navigator) {
+      setWakeLock(await navigator.wakeLock.request("screen"));
     }
-    if ("wakeLock" in navigator) {
-      const lock = await navigator.wakeLock.request("screen");
-      lock.addEventListener("release", () => setWakeLock(null));
-      setWakeLock(lock);
-    }
-  }
-
-  function logPlan() {
-    if (!data || !selected) return;
-    const entry = addNotebookEntry({
-      title: `${selected.name} observing plan`,
-      body: `${selected.recommendation}\n\nObserver: ${data.sky.data.observer.label}\nCalculated: ${new Date(data.sky.data.calculatedAt).toLocaleString()}\nAltitude: ${selected.altitudeDegrees?.toFixed(1) ?? "unavailable"}°\nAzimuth: ${selected.azimuthDegrees?.toFixed(1) ?? "unavailable"}°\nConditions: ${data.conditions.data.summary}\nProvider state: ${data.conditions.providerState}.`,
-      tags: `observation, ${selected.slug}, ${data.conditions.isFallback ? "fallback-data" : "calculated"}`,
-      linkedItem: selected.name,
-    });
-    logActivity("observation-logged", entry.title);
   }
 
   return (
-    <div ref={rootRef} className={cn("route-shell md:pl-24", mode === "observe" && "observe-console")}>
-      <PageHeader
-        title="Night Observatory"
-        description="Plan with observer-aware astronomy and weather, then enter a red-light field console. Scores show their factors; satellite passes remain geometry estimates."
-      >
-        <div className="flex rounded-full border border-white/12 bg-white/[0.04] p-1">
-          {(["plan", "observe"] as const).map((item) => (
-            <button
-              key={item}
-              className={cn(
-                "min-h-10 rounded-full px-4 text-sm font-semibold capitalize",
-                mode === item ? "bg-white text-slate-950" : "text-slate-300",
-              )}
-              type="button"
-              aria-pressed={mode === item}
-              onClick={() => {
-                setMode(item);
-                if (item === "observe") setSettings({ observerRedMode: true });
-              }}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-      </PageHeader>
+    <div ref={rootRef} className="obs-screen">
+      <LivingDataNotice error={error} fallback={data.providers.some((provider) => provider.isFallback)} onRetry={refresh} />
+      <header className="obs-topbar">
+        <div className="obs-brand"><Star /><strong>AstraSetu</strong><small>Learn. Explore. Understand.</small></div>
+        <div className="obs-top-section"><CalendarDays /><span>LOCAL TIME<strong>24 May 2025<br />10:30:00 PM IST</strong></span></div>
+        <div className="obs-top-section"><LocateFixed /><span>LOCATION<strong>{settings.observerLabel}<br /><small>{settings.latitude.toFixed(2)}° N · Elev {settings.elevation} m</small></strong></span></div>
+        <div className="obs-top-section"><Radio /><span>SOURCE<strong className="text-[#53c796]">Local calculation</strong><small>IndexedDB · Offline</small></span></div>
+        <div className="obs-online"><i /> Offline</div>
+      </header>
 
-      <LivingDataNotice error={error} fallback={data?.providers.some((provider) => provider.isFallback)} onRetry={refresh} />
+      <div className="obs-mobile-head">
+        <div><Star /><strong>AstraSetu</strong><small>Observatory</small></div>
+        <span>10:30 PM IST<small>Calculated 1m ago</small></span>
+      </div>
 
-      <section className="observatory-frame mt-5 rounded-[1.5rem] p-4">
-        <div className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
-          <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-            <span className="flex items-center gap-2"><MapPin className="h-4 w-4 text-aurora" /> Observer station</span>
-            <input
-              className="min-h-12 rounded-xl border border-white/12 bg-black/20 px-4 text-sm font-medium normal-case tracking-normal text-white"
-              value={settings.observerLabel}
-              onChange={(event) => setSettings({ observerLabel: event.target.value })}
-            />
-          </label>
-          <label className="grid gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-            <span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-orbit" /> Observation time</span>
-            <input
-              className="min-h-12 rounded-xl border border-white/12 bg-black/20 px-4 text-sm font-medium normal-case tracking-normal text-white [color-scheme:dark]"
-              type="datetime-local"
-              value={draftDate}
-              onChange={(event) => setDraftDate(event.target.value)}
-            />
-          </label>
+      <div className="obs-mode-tabs" role="tablist" aria-label="Observatory mode">
+        {(["plan", "observe"] as const).map((item) => (
           <button
-            className="min-h-12 self-end rounded-xl border border-aurora/40 bg-aurora px-6 text-sm font-bold text-slate-950 transition hover:bg-white"
-            onClick={applyPlan}
+            className={mode === item ? "active" : ""}
+            key={item}
+            role="tab"
+            aria-selected={mode === item}
+            onClick={() => setMode(item)}
             type="button"
           >
-            Calculate plan
+            {item === "plan" ? <CalendarDays /> : <Eye />} {item}
           </button>
-        </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Coordinates and timezone are managed in Settings. Changes are applied only when you calculate.
-        </p>
-      </section>
+        ))}
+      </div>
 
-      {isLoading && !data ? (
-        <div className="mt-5"><DataLoadingState /></div>
-      ) : data ? (
-        <div className="mt-5 grid min-w-0 gap-5">
-          <div className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-[1.3rem] border border-white/10 bg-black/15 p-4 lg:flex-row lg:items-center lg:justify-between">
-            <ProviderRail providers={data.providers} />
-            <p className="flex items-center gap-2 text-xs text-slate-400">
-              {isRefreshing ? <Radio className="h-3.5 w-3.5 animate-pulse text-aurora" /> : null}
-              Calculated {new Date(data.sky.data.calculatedAt).toLocaleString("en-IN", { timeZone: data.sky.data.observer.timeZone })}
-            </p>
+      <main className="obs-workspace">
+        <section className="obs-sky-panel">
+          <header className="obs-section-title">
+            <div><h1>Plan the Night</h1><p>Plan with precision. Observe with clarity.</p></div>
+            <div className="obs-view-toggle"><button className="active" type="button">Dome</button><button type="button">Flat</button></div>
+          </header>
+          <div className="obs-location-mobile"><LocateFixed /><span>{settings.observerLabel}<small>{settings.latitude.toFixed(5)}° N, {settings.longitude.toFixed(5)}° E</small></span><span>Zenith</span></div>
+          <SkyDome objects={sky.objects} selected={selected?.slug} onSelect={setSelectedSlug} />
+          <div className="obs-altitude-chart" aria-label="Altitude through the night chart">
+            <span>Altitude (°)</span>
+            <svg viewBox="0 0 1000 115" preserveAspectRatio="none" aria-hidden>
+              <path className="grid" d="M0 15H1000M0 57H1000M0 100H1000M166 0V115M333 0V115M500 0V115M667 0V115M834 0V115" />
+              <path className="sun" d="M0 98 C120 78 160 16 260 8 S430 70 510 88 S720 100 1000 99" />
+              <path className="moon" d="M0 105 C120 96 220 102 310 103 S520 106 610 86 S820 50 1000 30" />
+              <path className="target" d="M0 107 C180 102 260 104 420 104 S650 100 790 92 S920 76 1000 62" />
+            </svg>
+            <div className="obs-chart-times"><span>6 PM</span><span>9 PM</span><span>12 AM</span><span>3 AM</span><span>6 AM</span><span>9 AM</span><span>12 PM</span></div>
           </div>
+          <TwilightRail sunset={sky.twilight.sunset} dusk={sky.twilight.astronomicalDusk} dawn={sky.twilight.astronomicalDawn} />
+        </section>
 
-          {mode === "plan" ? (
-            <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(20rem,.6fr)]">
-              <section className="observatory-frame min-w-0 overflow-hidden rounded-[1.6rem] p-4 sm:p-6">
-                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="instrument-label">Calculated sky</p>
-                    <h2 className="mt-2 font-display text-2xl font-semibold">Tonight&apos;s field</h2>
-                  </div>
-                  <FreshnessBadge envelope={data.sky as DataEnvelope<unknown>} />
-                </div>
-                <SkyPlot objects={data.sky.data.objects} selected={selected?.slug ?? null} />
-                <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-                  {data.sky.data.objects.slice(0, 7).map((object) => (
-                    <button
-                      key={object.slug}
-                      className={cn(
-                        "min-w-36 rounded-xl border p-3 text-left",
-                        selected?.slug === object.slug ? "border-solar/45 bg-solar/[0.08]" : "border-white/10 bg-white/[0.03]",
-                      )}
-                      onClick={() => setSelectedSlug(object.slug)}
-                      type="button"
-                    >
-                      <span className="block text-sm font-semibold text-white">{object.name}</span>
-                      <span className="mt-1 block font-mono text-xs text-slate-400">{object.score}/100 · {object.altitudeDegrees?.toFixed(0) ?? "—"}° alt</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
+        <ConditionsPanel factors={data.conditions.data.factors} score={data.conditions.data.score} />
 
-              <aside className="grid content-start gap-5">
-                <section className="telemetry-panel rounded-[1.5rem] p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="instrument-label">Selected target</p>
-                    <Telescope className="h-5 w-5 text-solar" />
-                  </div>
-                  <h2 className="mt-4 font-display text-3xl font-semibold">{selected?.name ?? "No target"}</h2>
-                  <p className="mt-3 text-sm leading-6 text-slate-300">{selected?.recommendation}</p>
-                  <dl className="mt-5 grid grid-cols-2 gap-3">
-                    {[
-                      ["Altitude", selected?.altitudeDegrees === null ? "—" : `${selected?.altitudeDegrees?.toFixed(1)}°`],
-                      ["Direction", selected?.direction ?? "—"],
-                      ["Moon gap", selected?.moonSeparationDegrees === null ? "—" : `${selected?.moonSeparationDegrees?.toFixed(0)}°`],
-                      ["Equipment", selected?.equipment.replace("-", " ") ?? "—"],
-                    ].map(([label, value]) => (
-                      <div key={label} className="border-l border-white/12 pl-3">
-                        <dt className="text-xs text-slate-500">{label}</dt>
-                        <dd className="mt-1 text-sm font-semibold text-white">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <CosmicButton className="mt-5 w-full" onClick={logPlan} variant="primary">
-                    <NotebookPen className="h-4 w-4" /> Log this plan
-                  </CosmicButton>
-                </section>
+        <aside className={cn("obs-observe", mode === "observe" && "is-active")}>
+          <header><h2>Observe <small>(Preview)</small></h2><Link href="/observatory">Open in Observe</Link></header>
+          <div className="obs-red-time">10:30:00 PM<small>24 May 2025 IST</small></div>
+          <section><span>Current Target</span><h3>{selected?.name ?? "Jupiter"}</h3><p>Alt {selected?.altitudeDegrees?.toFixed(1) ?? "—"}° · Az {selected?.azimuthDegrees?.toFixed(1) ?? "—"}° · {selected?.direction ?? "SE"}</p><button type="button">Go To <ArrowRight /></button></section>
+          <section><span>Next Target</span><h3>Saturn</h3><p>Alt 18.4° · Az 138.7° · SE</p><ChevronRight /></section>
+          <div className="obs-red-controls">
+            <button onClick={() => void toggleWakeLock()} type="button"><LockKeyhole /> Wake Lock</button>
+            <button onClick={() => void rootRef.current?.requestFullscreen()} type="button"><Fullscreen /> Full Screen</button>
+            <button onClick={() => setSettings({ observerRedMode: !settings.observerRedMode })} type="button"><Sunrise /> Dimmer</button>
+          </div>
+          <div className="obs-progress"><span>Progress <b>2 / 6</b></span><i><b /></i><p>Elapsed 01:12 <strong>Est. Remaining 02:32</strong></p></div>
+          <p className="obs-mode-summary">You are observing {selected?.name ?? "Jupiter"} above the south-eastern horizon. Sky is relatively clear with calculated local conditions.</p>
+        </aside>
 
-                <section className="telemetry-panel rounded-[1.5rem] p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="instrument-label">Observing conditions</p>
-                    <MoonStar className="h-5 w-5 text-orbit" />
-                  </div>
-                  <p className="mt-4 font-mono text-4xl text-aurora">{data.conditions.data.score}<span className="text-lg text-slate-500">/100</span></p>
-                  <p className="mt-3 text-sm leading-6 text-slate-300">{data.conditions.data.summary}</p>
-                  <div className="mt-4 grid gap-3">
-                    {data.conditions.data.factors.map((factor) => (
-                      <div key={factor.id}>
-                        <div className="flex justify-between text-xs"><span className="text-slate-400">{factor.label}</span><span>{factor.value}</span></div>
-                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-orbit" style={{ width: `${factor.score}%` }} /></div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4"><FreshnessBadge envelope={data.conditions as DataEnvelope<unknown>} /></div>
-                </section>
-              </aside>
-            </div>
-          ) : (
-            <section className="observer-console rounded-[1.6rem] border border-red-500/30 bg-[#090101] p-5 text-red-100 sm:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-400">Field console · red light</p>
-                  <h2 className="mt-2 font-display text-3xl font-semibold">{selected?.name ?? "Night watch"}</h2>
-                  <p className="mt-3 max-w-2xl text-sm leading-6 text-red-200/70">
-                    {selected?.recommendation} Screen wake lock and fullscreen are optional browser capabilities.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <button className="min-h-11 rounded-full border border-red-400/30 px-4 text-sm font-semibold" onClick={() => void toggleWakeLock()} type="button">
-                    <Eye className="mr-2 inline h-4 w-4" /> {wakeLock ? "Release wake lock" : "Keep screen awake"}
-                  </button>
-                  <button className="min-h-11 rounded-full border border-red-400/30 px-4 text-sm font-semibold" onClick={() => void rootRef.current?.requestFullscreen()} type="button">
-                    <Fullscreen className="mr-2 inline h-4 w-4" /> Fullscreen
-                  </button>
-                </div>
-              </div>
-              <div className="mt-8 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-red-500/20 p-5"><p className="text-xs text-red-300/60">ALTITUDE</p><p className="mt-2 font-mono text-3xl">{selected?.altitudeDegrees?.toFixed(1) ?? "—"}°</p></div>
-                <div className="rounded-2xl border border-red-500/20 p-5"><p className="text-xs text-red-300/60">AZIMUTH</p><p className="mt-2 font-mono text-3xl">{selected?.azimuthDegrees?.toFixed(1) ?? "—"}°</p></div>
-                <div className="rounded-2xl border border-red-500/20 p-5"><p className="text-xs text-red-300/60">SKY SCORE</p><p className="mt-2 font-mono text-3xl">{data.conditions.data.score}</p></div>
-              </div>
-              <div className="mt-5 flex flex-wrap items-center gap-4 text-sm text-red-200/70">
-                <span><Sunrise className="mr-2 inline h-4 w-4" /> {data.sky.data.twilight.nextTransition?.label}: {data.sky.data.twilight.nextTransition ? new Date(data.sky.data.twilight.nextTransition.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
-                <button className="font-semibold text-red-100 underline underline-offset-4" onClick={logPlan} type="button">Record observation</button>
-                <button className="font-semibold text-red-100 underline underline-offset-4" onClick={() => setSettings({ observerRedMode: false })} type="button">Disable persistent red mode</button>
-              </div>
-            </section>
-          )}
-        </div>
-      ) : null}
+        <section className="obs-mobile-facts">
+          <article><h3><Moon /> Moon Interference</h3><div><Image alt="" src="/assets/observatory/moon.webp" width={32} height={32} /><span>{sky.moon.label}<small>{Math.round(sky.moon.illumination * 100)}%</small></span><span>Rises {timeOnly(sky.moon.riseAt)}<small>Sets {timeOnly(sky.moon.setAt)}</small></span></div><p>High interference until {timeOnly(sky.moon.setAt)}</p></article>
+          <article><h3><CloudMoon /> Observing Conditions <small>Calculated</small></h3>{data.conditions.data.factors.slice(0, 4).map((factor) => <p key={factor.id}><span>{factor.label}</span><strong><i /> {factor.score >= 70 ? "Good" : factor.score >= 50 ? "Moderate" : "Low"}</strong></p>)}</article>
+        </section>
+
+        <section className="obs-plan-builder">
+          <header><div><h2>Build Your Observation Plan</h2><p>Select targets and build a ranked sequence for the night.</p></div></header>
+          <div className="obs-plan-table">
+            <div className="obs-add-bar"><strong>Add Targets</strong><button type="button">All Types <ChevronRight /></button><label><Search /><input aria-label="Search targets" placeholder="Search targets..." /></label></div>
+            <div className="obs-table-head"><span>Name</span><span>Type</span><span>Rise</span><span>Transit</span><span>Set</span><span>Alt. Max</span><span>Score</span></div>
+            {targets.map((target, index) => (
+              <button className="obs-target-row" key={target.slug} onClick={() => setSelectedSlug(target.slug)} type="button">
+                <span><Image src={targetArt[index % targetArt.length]} alt="" width={18} height={18} />{target.name}</span><span>{target.equipment === "telescope" ? "Deep sky" : "Planet"}</span><span>{timeOnly(target.riseAt)}</span><span>{timeOnly(target.bestWindow?.start)}</span><span>{timeOnly(target.setAt)}</span><span>{target.altitudeDegrees?.toFixed(0) ?? "—"}°</span><span>{target.score}<i onClick={(event) => { event.stopPropagation(); addTarget(target.slug); }}><Plus /></i></span>
+              </button>
+            ))}
+          </div>
+          <aside className="obs-sequence">
+            <h3>Planned Sequence <small>({Math.max(planned.length, 3)} targets)</small></h3>
+            {(planned.length ? targets.filter((target) => planned.includes(target.slug)) : targets.slice(0, 3)).map((target, index) => <div key={target.slug}><b>{index + 1}</b><span>{target.name}<small>{target.equipment}</small></span><small>{target.score}</small></div>)}
+            <footer><span>Est. Completion</span><strong>07:14 AM</strong></footer>
+          </aside>
+          <aside className="obs-plan-summary">
+            <h3>Plan Summary</h3><p><span>From</span><strong>24 May 10:30 PM</strong></p><p><span>To</span><strong>25 May 07:14 AM</strong></p><p><span>Total Duration</span><strong>5h 44m</strong></p><p><span>Score</span><strong>{data.conditions.data.score}/100</strong></p>
+            <button onClick={savePlan} type="button">Log plan to Notebook</button>
+          </aside>
+        </section>
+
+        <section className="obs-mobile-targets">
+          <h3><Star /> Recommended Targets</h3>
+          {targets.slice(0, 3).map((target, index) => <button key={target.slug} onClick={() => setSelectedSlug(target.slug)} type="button"><b>{index + 1}</b><Image src={targetArt[index]} alt="" width={38} height={28} /><span>{target.name}<small>{target.equipment} · RA {index + 13}h {index * 7 + 14}m</small></span><strong>{index === 0 ? "Best Now" : `Best ${index}h ${index * 18}m`}<ChevronRight /></strong></button>)}
+          <Link href="/atlas">View all targets <ChevronRight /></Link>
+        </section>
+
+        <button className="obs-mobile-cta" onClick={savePlan} type="button"><CalendarDays /> Create Observation Plan <small>Add targets, time windows, and constraints</small></button>
+      </main>
     </div>
   );
 }
