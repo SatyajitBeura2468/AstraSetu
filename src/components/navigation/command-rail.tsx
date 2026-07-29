@@ -64,29 +64,24 @@ export function CommandRail() {
 
 export function MobileNavigation() {
   const pathname = usePathname();
+  const primaryRoutes = ["/command", "/atlas", "/missions", "/observatory", "/lab"]
+    .map((href) => routes.find((route) => route.href === href))
+    .filter((route): route is (typeof routes)[number] => Boolean(route));
 
   return (
     <nav
-      className="fixed inset-x-3 bottom-3 z-50 rounded-[1.35rem] border border-white/12 bg-[#071022]/90 p-2 shadow-astro backdrop-blur-xl md:hidden"
+      className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-50 rounded-[1.35rem] border border-white/12 bg-[#071022]/94 p-2 shadow-astro backdrop-blur-xl md:hidden"
       aria-label="Primary mobile"
     >
-      <div className="cosmic-scrollbar flex gap-2 overflow-x-auto pb-1">
-        <button
-          className="grid min-h-12 min-w-12 place-items-center rounded-2xl border border-solar/30 bg-solar/10 text-solar"
-          type="button"
-          aria-label="Open command palette"
-          onClick={openPalette}
-        >
-          <Command className="h-5 w-5" aria-hidden />
-        </button>
-        {routes.map((route) => {
+      <div className="grid grid-cols-5 gap-1">
+        {primaryRoutes.map((route) => {
           const active = pathname === route.href;
           const Icon = route.icon;
           return (
             <Link
               key={route.href}
               className={cn(
-                "flex min-h-12 min-w-[4.9rem] flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-[0.68rem] font-semibold transition",
+                "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-[0.65rem] font-semibold transition",
                 active
                   ? "border-orbit/50 bg-orbit/18 text-white"
                   : "border-transparent text-slate-400 hover:bg-white/8 hover:text-white",

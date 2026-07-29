@@ -311,7 +311,7 @@ export const missions: Mission[] = [
       { label: "Crew systems", progress: 0.68 },
       { label: "Crewed orbit", progress: 0.86 },
     ],
-    status: "Future live integration",
+    status: "Verified static data",
   },
   {
     slug: "james-webb",
@@ -518,14 +518,6 @@ export const skyEvents: SkyEvent[] = [
       "Visibility changes across the year. This demo item is a planning prompt, not a live ephemeris.",
     status: "Seeded event data",
   },
-  {
-    id: "meteor-radar-demo",
-    title: "Meteor shower radar placeholder",
-    window: "Demo mode",
-    description:
-      "A labelled placeholder for future verified event feeds. It does not claim a current shower is active.",
-    status: "Future live integration",
-  },
 ];
 
 export const educationalFacts = [
@@ -561,11 +553,6 @@ export const sourceTransparency: Array<{ label: DataStatus; description: string 
     description:
       "Browser-side calculations based on date/location inputs. Useful for learning and planning.",
   },
-  {
-    label: "Future live integration",
-    description:
-      "Clearly marked areas where verified APIs or database-backed services can be connected later.",
-  },
 ];
 
 export const designConcepts = [
@@ -592,12 +579,12 @@ export const commandHelp = [
   },
   {
     label: "Science",
-    value: "Every data surface is labelled as static, demo, simulated, local, or future live.",
+    value: "Every data surface identifies its source, freshness, calculation, or educational-model boundary.",
     icon: Atom,
   },
   {
     label: "Observatory",
-    value: "Set location and reduced motion preferences in Settings.",
+    value: "Set coordinates, timezone, data saver, and red-light preferences in Settings.",
     icon: MoonStar,
   },
 ];

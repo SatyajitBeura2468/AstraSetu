@@ -1,190 +1,169 @@
 "use client";
 
-import { Bookmark, CalendarDays, Flag, RadioTower, Search, ShieldCheck } from "lucide-react";
-import { useRouter } from "next/navigation";
+import {
+  Bookmark,
+  CalendarPlus,
+  ExternalLink,
+  RadioTower,
+  Search,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { TrajectoryVisual } from "@/components/charts/trajectory-visual";
+import { FreshnessBadge, LivingDataNotice } from "@/components/data/provider-ui";
 import { PageHeader } from "@/components/core/page-header";
 import { CosmicButton } from "@/components/ui/cosmic-button";
-import { DataStatusIndicator } from "@/components/ui/data-status-indicator";
 import { HologramPanel } from "@/components/ui/hologram-panel";
 import { missions } from "@/data/astrasetu";
+import { useLivingData } from "@/hooks/use-living-data";
 import { cn } from "@/lib/utils";
 import { useAstraStore } from "@/store/astra-store";
-import type { MissionCategory } from "@/types/domain";
+import type { DataEnvelope } from "@/types/data-envelope";
+import type { LaunchEvent } from "@/types/live-domain";
 
-const categories: Array<MissionCategory | "All"> = [
-  "All",
-  "India",
-  "Moon",
-  "Mars",
-  "Solar",
-  "Deep Space",
-  "Human Spaceflight",
-  "Observatory",
-];
+type MissionTab = "upcoming" | "active" | "archive";
 
-const missionCategories = categories.filter((item): item is MissionCategory => item !== "All");
+function addToCalendar(launch: LaunchEvent) {
+  if (!launch.windowStart) return;
+  const stamp = (value: string) => new Date(value).toISOString().replace(/[-:]/g, "").replace(".000", "");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//AstraSetu//Launch Window//EN",
+    "BEGIN:VEVENT",
+    `UID:${launch.id}@astrasetu`,
+    `DTSTAMP:${stamp(new Date().toISOString())}`,
+    `DTSTART:${stamp(launch.windowStart)}`,
+    ...(launch.windowEnd ? [`DTEND:${stamp(launch.windowEnd)}`] : []),
+    `SUMMARY:${launch.name.replace(/[,;]/g, " ")}`,
+    `DESCRIPTION:${launch.scheduleState.replace(/-/g, " ")} — verify the provider before travel.`,
+    `URL:${launch.sourceUrl}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${launch.slug || "launch-window"}.ics`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 export function MissionControl({ initialMission }: { initialMission?: string }) {
-  const router = useRouter();
+  const { data, error, refresh } = useLivingData();
+  const [tab, setTab] = useState<MissionTab>(initialMission ? "archive" : "upcoming");
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<MissionCategory | "All">("All");
-  const [selectedSlug, setSelectedSlug] = useState(initialMission ?? missions[0].slug);
+  const [selectedArchive, setSelectedArchive] = useState(initialMission ?? missions[0].slug);
+  const [selectedLaunchId, setSelectedLaunchId] = useState<string>();
   const saved = useAstraStore((state) => state.savedMissions);
   const toggleSavedMission = useAstraStore((state) => state.toggleSavedMission);
+  const launches = data?.launches.data ?? [];
+  const selectedLaunch = launches.find((launch) => launch.id === selectedLaunchId) ?? launches[0];
+  const selectedMission = missions.find((mission) => mission.slug === selectedArchive) ?? missions[0];
 
-  const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return missions.filter((mission) => {
-      const categoryMatch = category === "All" || mission.category.includes(category);
-      const queryMatch =
-        !normalized ||
-        `${mission.name} ${mission.agency} ${mission.destination} ${mission.objective}`
-          .toLowerCase()
-          .includes(normalized);
-      return categoryMatch && queryMatch;
-    });
-  }, [category, query]);
-
-  const selected = missions.find((mission) => mission.slug === selectedSlug) ?? filtered[0] ?? missions[0];
-
-  function selectMission(slug: string) {
-    setSelectedSlug(slug);
-    router.replace(`/missions?mission=${slug}`, { scroll: false });
-  }
+  const archive = useMemo(() => {
+    const normalized = query.toLowerCase().trim();
+    return missions.filter((mission) =>
+      !normalized || `${mission.name} ${mission.agency} ${mission.objective} ${mission.destination}`.toLowerCase().includes(normalized),
+    );
+  }, [query]);
 
   return (
-    <div className="route-shell">
+    <div className="route-shell md:pl-24">
       <PageHeader
         title="Mission Control"
-        description="A narrative mission surface for Indian and global spaceflight, with source labels, trajectory visuals, category filters, and persistent saved missions."
-        status="Verified static data"
+        description="Verified provider launch windows sit beside a clearly separated curated mission archive. Schedules can change; historical trajectories are educational diagrams."
       />
+      <LivingDataNotice error={error} fallback={data?.launches.isFallback} onRetry={refresh} />
 
-      <div className="grid gap-5 xl:grid-cols-[.42fr_1fr]">
-        <aside className="grid gap-5">
-          <HologramPanel>
-            <label className="relative block">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
-              <input
-                className="min-h-12 w-full rounded-2xl border border-white/10 bg-white/[0.055] pl-11 pr-4 text-sm text-white placeholder:text-slate-500"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search missions, agencies, destinations..."
-              />
-            </label>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {categories.map((item) => (
-                <button
-                  key={item}
-                  className={cn(
-                    "min-h-10 rounded-full border px-3 text-xs font-semibold transition",
-                    category === item
-                      ? "border-aurora/50 bg-aurora text-slate-950"
-                      : "border-white/10 bg-white/[0.045] text-slate-300 hover:bg-white/10",
-                  )}
-                  type="button"
-                  onClick={() => setCategory(item)}
-                >
-                  {item}
+      <div className="mt-5 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-black/15 p-1 sm:w-fit">
+        {(["upcoming", "active", "archive"] as const).map((item) => (
+          <button
+            key={item}
+            className={cn("min-h-11 shrink-0 rounded-full px-5 text-sm font-semibold capitalize", tab === item ? "bg-white text-slate-950" : "text-slate-300")}
+            type="button"
+            onClick={() => setTab(item)}
+          >
+            {item === "active" ? "Recent / active" : item}
+          </button>
+        ))}
+      </div>
+
+      {tab !== "archive" ? (
+        <div className="mt-5 grid gap-5 xl:grid-cols-[.62fr_1fr]">
+          <aside className="observatory-frame rounded-[1.5rem] p-4">
+            <div className="flex items-center justify-between px-2 pb-4">
+              <div><p className="instrument-label">Launch Library 2</p><h2 className="mt-2 font-display text-2xl font-semibold">{tab === "upcoming" ? "Upcoming windows" : "Recent or active"}</h2></div>
+              {data ? <FreshnessBadge envelope={data.launches as DataEnvelope<unknown>} /> : null}
+            </div>
+            <div className="grid gap-2">
+              {(tab === "upcoming" ? launches : launches.filter((launch) => ["launched", "completed"].includes(launch.scheduleState))).map((launch) => (
+                <button key={launch.id} className={cn("w-full rounded-xl border p-4 text-left", selectedLaunch?.id === launch.id ? "border-solar/40 bg-solar/[0.08]" : "border-white/10 bg-white/[0.03]")} type="button" onClick={() => setSelectedLaunchId(launch.id)}>
+                  <span className="block text-sm font-semibold text-white">{launch.name}</span>
+                  <span className="mt-2 block text-xs text-slate-400">{launch.windowStart ? new Date(launch.windowStart).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "No provider window"} · {launch.scheduleState.replace(/-/g, " ")}</span>
                 </button>
               ))}
+              {tab === "active" && !launches.some((launch) => ["launched", "completed"].includes(launch.scheduleState)) ? (
+                <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">No recent or active item was returned in this bounded provider result.</p>
+              ) : null}
             </div>
-          </HologramPanel>
+          </aside>
 
-          <HologramPanel>
-            <h2 className="font-display text-2xl font-semibold text-white">Mission timeline</h2>
-            <div className="mt-5 space-y-3">
-              {filtered.map((mission) => (
-                <button
-                  key={mission.slug}
-                  className={cn(
-                    "relative flex w-full gap-4 rounded-2xl border p-4 text-left transition",
-                    selected.slug === mission.slug
-                      ? "border-solar/45 bg-solar/10"
-                      : "border-white/10 bg-white/[0.035] hover:border-orbit/30 hover:bg-orbit/10",
-                  )}
-                  type="button"
-                  onClick={() => selectMission(mission.slug)}
-                >
-                  <span className="mt-1 h-3 w-3 rounded-full bg-aurora shadow-[0_0_18px_rgba(103,232,208,.55)]" aria-hidden />
-                  <span>
-                    <span className="block font-semibold text-starlight">{mission.name}</span>
-                    <span className="mt-1 block text-xs text-slate-400">{mission.launch} / {mission.agency}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </HologramPanel>
-        </aside>
-
-        <section className="grid gap-5">
-          <HologramPanel>
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <DataStatusIndicator status={selected.status} />
-                <h2 className="mt-5 font-display text-4xl font-semibold text-white">{selected.name}</h2>
-                <p className="mt-2 text-sm uppercase tracking-[0.18em] text-slate-400">
-                  {selected.agency} / {selected.destination}
-                </p>
-              </div>
-              <CosmicButton onClick={() => toggleSavedMission(selected.slug)} variant="ghost">
-                <Bookmark className="h-4 w-4" aria-hidden />
-                {saved.includes(selected.slug) ? "Saved mission" : "Save mission"}
-              </CosmicButton>
-            </div>
-
-            <div className="mt-6 grid gap-4 lg:grid-cols-3">
-              {[
-                { icon: CalendarDays, label: "Launch / schedule", value: selected.launch },
-                { icon: RadioTower, label: "Stage", value: selected.stage },
-                { icon: Flag, label: "Categories", value: selected.category.join(", ") },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
-                    <Icon className="h-5 w-5 text-aurora" aria-hidden />
-                    <p className="mt-3 text-xs uppercase tracking-[0.16em] text-slate-400">{item.label}</p>
-                    <p className="mt-2 text-sm leading-6 text-starlight">{item.value}</p>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 grid gap-5 lg:grid-cols-[.95fr_1.05fr]">
-              <div>
-                <h3 className="font-display text-2xl font-semibold text-white">Mission detail</h3>
-                <p className="mt-4 text-sm uppercase tracking-[0.18em] text-slate-400">Objective</p>
-                <p className="mt-2 text-base leading-7 text-slate-200">{selected.objective}</p>
-                <p className="mt-5 text-sm uppercase tracking-[0.18em] text-slate-400">Significance</p>
-                <p className="mt-2 text-base leading-7 text-slate-200">{selected.significance}</p>
-                <div className="mt-5 rounded-2xl border border-aurora/20 bg-aurora/10 p-4 text-sm leading-6 text-starlight">
-                  <ShieldCheck className="mb-2 h-5 w-5 text-aurora" aria-hidden />
-                  AstraSetu v1 does not claim live mission status. Future verified feeds can replace this static provider.
+          {selectedLaunch ? (
+            <section className="observatory-frame rounded-[1.5rem] p-5 sm:p-7">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <p className="instrument-label">{selectedLaunch.agency}</p>
+                  <h2 className="mt-3 font-display text-4xl font-semibold">{selectedLaunch.name}</h2>
+                  <p className="mt-3 text-sm uppercase tracking-[.13em] text-solar">{selectedLaunch.scheduleState.replace(/-/g, " ")}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selectedLaunch.windowStart ? <CosmicButton onClick={() => addToCalendar(selectedLaunch)} variant="ghost"><CalendarPlus className="h-4 w-4" /> Add calendar</CosmicButton> : null}
+                  <CosmicButton href={selectedLaunch.sourceUrl} variant="secondary"><ExternalLink className="h-4 w-4" /> Provider record</CosmicButton>
                 </div>
               </div>
-              <TrajectoryVisual mission={selected} />
+              <p className="mt-6 max-w-3xl text-base leading-7 text-slate-200">{selectedLaunch.missionDescription}</p>
+              <dl className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["Vehicle", selectedLaunch.vehicle],
+                  ["Pad", selectedLaunch.pad],
+                  ["Location", selectedLaunch.location],
+                  ["Precision", selectedLaunch.precision ?? "Not supplied"],
+                ].map(([label, value]) => <div key={label} className="border-l border-white/12 pl-4"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-2 text-sm font-semibold text-white">{value}</dd></div>)}
+              </dl>
+              <div className="mt-7 rounded-2xl border border-solar/20 bg-solar/[0.06] p-4 text-sm leading-6 text-slate-300">
+                A launch window is a provider-reported schedule, not a guarantee. Calendar exports include a verification reminder.
+              </div>
+            </section>
+          ) : null}
+        </div>
+      ) : (
+        <div className="mt-5 grid gap-5 xl:grid-cols-[.48fr_1fr]">
+          <aside className="grid content-start gap-4">
+            <label className="relative block">
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <input className="min-h-12 w-full rounded-xl border border-white/10 bg-black/20 pl-11 pr-4 text-white" placeholder="Search curated archive…" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+            <div className="grid gap-2">
+              {archive.map((mission) => (
+                <button key={mission.slug} className={cn("rounded-xl border p-4 text-left", selectedMission.slug === mission.slug ? "border-orbit/40 bg-orbit/[0.08]" : "border-white/10 bg-white/[0.03]")} type="button" onClick={() => setSelectedArchive(mission.slug)}>
+                  <span className="block font-semibold text-white">{mission.name}</span><span className="mt-1 block text-xs text-slate-400">{mission.launch} · {mission.agency}</span>
+                </button>
+              ))}
             </div>
-          </HologramPanel>
-
+          </aside>
           <HologramPanel>
-            <h2 className="font-display text-2xl font-semibold text-white">Category signal</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-4">
-              {missionCategories.map((item) => {
-                const count = missions.filter((mission) => mission.category.includes(item)).length;
-                return (
-                  <div key={item} className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
-                    <p className="text-xs uppercase tracking-[0.16em] text-slate-400">{item}</p>
-                    <p className="mt-2 font-display text-3xl font-semibold text-white">{count}</p>
-                  </div>
-                );
-              })}
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+              <div><p className="instrument-label">Curated historical record</p><h2 className="mt-3 font-display text-4xl font-semibold">{selectedMission.name}</h2><p className="mt-2 text-sm text-slate-400">{selectedMission.agency} · {selectedMission.destination}</p></div>
+              <CosmicButton onClick={() => toggleSavedMission(selectedMission.slug)} variant="ghost"><Bookmark className="h-4 w-4" /> {saved.includes(selectedMission.slug) ? "Saved" : "Save"}</CosmicButton>
             </div>
+            <p className="mt-6 text-base leading-7 text-slate-200">{selectedMission.objective}</p>
+            <p className="mt-4 text-base leading-7 text-slate-300">{selectedMission.significance}</p>
+            <div className="mt-6"><TrajectoryVisual mission={selectedMission} /></div>
+            <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><RadioTower className="h-4 w-4" /> Educational trajectory illustration; not current telemetry.</p>
           </HologramPanel>
-        </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

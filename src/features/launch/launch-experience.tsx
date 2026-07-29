@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { CosmicButton } from "@/components/ui/cosmic-button";
 import { celestialObjects, educationalFacts, launchMessages, missions, routes } from "@/data/astrasetu";
+import { useLivingData } from "@/hooks/use-living-data";
 import { useAstraStore } from "@/store/astra-store";
 
 const capabilityLinks = [
@@ -36,7 +37,7 @@ function BootSequence({ bootIndex }: { bootIndex: number }) {
           <Command className="h-4 w-4" aria-hidden />
           <span className="font-semibold uppercase tracking-[0.18em]">AstraSetu system init</span>
         </div>
-        <span className="status-chip hidden sm:inline-flex">Nominal</span>
+        <span className="status-chip hidden sm:inline-flex">Initialization state</span>
       </div>
       <div className="grid gap-1.5 sm:gap-2">
         {launchMessages.map((message, index) => (
@@ -127,7 +128,7 @@ function MissionOrbitScene({
 
       <div className="relative z-10 flex items-start justify-between gap-3">
         <div className="telemetry-panel rounded-2xl p-4">
-          <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-aurora">Scan in progress</p>
+          <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-aurora">Curated atlas object</p>
           <p className="mt-2 text-sm text-slate-200">{object.name} / {object.type}</p>
         </div>
         <Link
@@ -150,7 +151,7 @@ function MissionOrbitScene({
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-slate-400">Mission pulse</p>
               <p className="mt-2 text-lg font-semibold text-white">{mission.name}</p>
             </div>
-            <span className="rounded-full border border-aurora/35 bg-aurora/10 px-3 py-1 text-xs font-bold text-aurora">Live demo</span>
+            <span className="rounded-full border border-aurora/35 bg-aurora/10 px-3 py-1 text-xs font-bold text-aurora">Historical path</span>
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2">
             {mission.trajectory.slice(0, 4).map((point, index) => (
@@ -166,7 +167,7 @@ function MissionOrbitScene({
           href="/command"
           aria-label="Open Command Deck bridge"
         >
-          <span className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-slate-400">Bridge online</span>
+          <span className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-slate-400">Primary workspace</span>
           <span className="flex items-center justify-between gap-3 text-xl font-semibold text-white">
             Enter Command Deck
             <ArrowRight className="h-5 w-5 text-aurora transition group-hover:translate-x-1" aria-hidden />
@@ -284,6 +285,7 @@ export function LaunchExperience() {
   const hasSeenIntro = useAstraStore((state) => state.hasSeenIntro);
   const dismissIntro = useAstraStore((state) => state.dismissIntro);
   const reducedMotion = useAstraStore((state) => state.settings.reducedMotion);
+  const { data, isLoading } = useLivingData();
   const [bootIndex, setBootIndex] = useState(hasSeenIntro ? launchMessages.length : 0);
   const [factIndex, setFactIndex] = useState(0);
   const pointerX = useMotionValue(0);
@@ -292,24 +294,10 @@ export function LaunchExperience() {
   const navRoutes = useMemo(() => routes.slice(0, 6), []);
 
   useEffect(() => {
-    if (hasSeenIntro || reducedMotion) {
-      setBootIndex(launchMessages.length);
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      setBootIndex((index) => {
-        if (index >= launchMessages.length) {
-          window.clearInterval(timer);
-          dismissIntro();
-          return index;
-        }
-        return index + 1;
-      });
-    }, 560);
-
-    return () => window.clearInterval(timer);
-  }, [dismissIntro, hasSeenIntro, reducedMotion]);
+    const localReadyCount = 3;
+    setBootIndex(isLoading ? localReadyCount : launchMessages.length);
+    if (!isLoading && data) dismissIntro();
+  }, [data, dismissIntro, isLoading]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {

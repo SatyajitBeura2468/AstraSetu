@@ -33,6 +33,8 @@ function createStars(count: number, width: number, height: number): Star[] {
 export function CosmicBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reducedMotion = useAstraStore((state) => state.settings.reducedMotion);
+  const performanceMode = useAstraStore((state) => state.settings.performanceMode);
+  const dataSaver = useAstraStore((state) => state.settings.dataSaver);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -48,13 +50,15 @@ export function CosmicBackground() {
     let width = 0;
     let height = 0;
     let stars: Star[] = [];
+    let visible = !document.hidden;
     let pointerX = 0;
     let pointerY = 0;
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const still = reducedMotion || prefersReducedMotion;
 
     function resize() {
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dprCap = performanceMode === "high" ? 1.75 : performanceMode === "reduced" || dataSaver ? 1 : 1.35;
+      const ratio = Math.min(window.devicePixelRatio || 1, dprCap);
       width = window.innerWidth;
       height = window.innerHeight;
       cnv.width = width * ratio;
@@ -62,7 +66,8 @@ export function CosmicBackground() {
       cnv.style.width = `${width}px`;
       cnv.style.height = `${height}px`;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      stars = createStars(Math.round(Math.min(460, Math.max(180, width / 3.9))), width, height);
+      const density = performanceMode === "high" ? 1 : performanceMode === "reduced" || dataSaver ? 0.42 : 0.7;
+      stars = createStars(Math.round(Math.min(460, Math.max(120, width / 3.9)) * density), width, height);
     }
 
     function drawNebula() {
@@ -188,7 +193,7 @@ export function CosmicBackground() {
       }
 
       frame += 1;
-      if (!still) animationId = requestAnimationFrame(draw);
+      if (!still && visible) animationId = requestAnimationFrame(draw);
     }
 
     function handlePointer(event: PointerEvent) {
@@ -196,17 +201,26 @@ export function CosmicBackground() {
       pointerY = event.clientY / window.innerHeight - 0.5;
     }
 
+    function handleVisibility() {
+      visible = !document.hidden;
+      cancelAnimationFrame(animationId);
+      if (visible && !still) animationId = requestAnimationFrame(draw);
+    }
+
     resize();
     draw();
     window.addEventListener("resize", resize);
-    window.addEventListener("pointermove", handlePointer, { passive: true });
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    if (!coarsePointer) window.addEventListener("pointermove", handlePointer, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", handlePointer);
+      document.removeEventListener("visibilitychange", handleVisibility);
       cancelAnimationFrame(animationId);
     };
-  }, [reducedMotion]);
+  }, [dataSaver, performanceMode, reducedMotion]);
 
   return (
     <canvas

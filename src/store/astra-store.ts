@@ -3,11 +3,24 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { createNotebookEntry, deleteNotebookEntry, updateNotebookEntry } from "@/lib/notebook";
+import {
+  createNotebookEntry,
+  deleteNotebookEntry,
+  updateNotebookEntry,
+} from "@/lib/notebook";
 import type { NotebookDraft } from "@/lib/notebook";
 import type { NotebookEntry } from "@/types/domain";
 
 export type ToastTone = "success" | "error" | "info";
+export type PerformanceMode = "auto" | "high" | "balanced" | "reduced";
+export type ActivityKind =
+  | "object-discovered"
+  | "object-saved"
+  | "mission-saved"
+  | "simulation-saved"
+  | "notebook-created"
+  | "observation-logged"
+  | "quest-step";
 
 export type ToastMessage = {
   id: string;
@@ -16,18 +29,30 @@ export type ToastMessage = {
   tone: ToastTone;
 };
 
+export type ExplorerActivity = {
+  id: string;
+  kind: ActivityKind;
+  subject: string;
+  at: string;
+};
+
 export type AstraSettings = {
   reducedMotion: boolean;
+  highContrast: boolean;
+  dataSaver: boolean;
+  observerRedMode: boolean;
+  performanceMode: PerformanceMode;
   observerLabel: string;
   latitude: number;
   longitude: number;
-  highContrast: boolean;
+  elevation: number;
+  timeZone: string;
 };
 
 export type AstraState = {
   hasSeenIntro: boolean;
   explorerName: string;
-  streak: number;
+  activities: ExplorerActivity[];
   discoveredObjects: string[];
   savedObjects: string[];
   savedMissions: string[];
@@ -44,6 +69,7 @@ export type AstraState = {
   toggleSavedMission: (slug: string) => void;
   saveSimulation: (name: string) => void;
   completeQuestStep: (id: string) => void;
+  logActivity: (kind: ActivityKind, subject: string) => void;
   addNotebookEntry: (draft: NotebookDraft) => NotebookEntry;
   updateNotebookEntry: (id: string, patch: Partial<NotebookDraft>) => void;
   deleteNotebookEntry: (id: string) => void;
@@ -53,12 +79,17 @@ export type AstraState = {
   removeToast: (id: string) => void;
 };
 
-const defaultSettings: AstraSettings = {
+export const defaultSettings: AstraSettings = {
   reducedMotion: false,
+  highContrast: false,
+  dataSaver: false,
+  observerRedMode: false,
+  performanceMode: "auto",
   observerLabel: "Bhawanipatna, Odisha",
   latitude: 19.9074,
   longitude: 83.166,
-  highContrast: false,
+  elevation: 259,
+  timeZone: "Asia/Kolkata",
 };
 
 const initialEntries: NotebookEntry[] = [
@@ -78,12 +109,45 @@ function uniqueAdd(list: string[], value: string) {
 }
 
 function toggle(list: string[], value: string) {
-  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  return list.includes(value)
+    ? list.filter((item) => item !== value)
+    : [...list, value];
 }
 
-function makeToastId() {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+function makeId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function activity(kind: ActivityKind, subject: string): ExplorerActivity {
+  return { id: makeId(), kind, subject, at: new Date().toISOString() };
+}
+
+function prependActivity(
+  activities: ExplorerActivity[],
+  kind: ActivityKind,
+  subject: string,
+) {
+  return [activity(kind, subject), ...activities].slice(0, 500);
+}
+
+export function calculateActivityStreak(activities: ExplorerActivity[], now = new Date()) {
+  const activeDays = new Set(
+    activities.map((item) => new Date(item.at).toISOString().slice(0, 10)),
+  );
+  let streak = 0;
+  const cursor = new Date(now);
+  cursor.setHours(0, 0, 0, 0);
+  if (!activeDays.has(cursor.toISOString().slice(0, 10))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (activeDays.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
 }
 
 export const useAstraStore = create<AstraState>()(
@@ -91,7 +155,7 @@ export const useAstraStore = create<AstraState>()(
     (set, get) => ({
       hasSeenIntro: false,
       explorerName: "Astra Explorer",
-      streak: 1,
+      activities: [],
       discoveredObjects: [],
       savedObjects: [],
       savedMissions: [],
@@ -106,60 +170,107 @@ export const useAstraStore = create<AstraState>()(
         get().pushToast({
           tone: "success",
           title: "Explorer profile updated",
-          description: "Your local profile has been saved in this browser.",
+          description: "Saved only in this browser.",
         });
       },
-      setSettings: (patch) => {
-        set((state) => ({ settings: { ...state.settings, ...patch } }));
-        get().pushToast({
-          tone: "success",
-          title: "Settings updated",
-          description: "AstraSetu saved the preference locally.",
-        });
-      },
+      setSettings: (patch) =>
+        set((state) => ({ settings: { ...state.settings, ...patch } })),
+      logActivity: (kind, subject) =>
+        set((state) => ({
+          activities: prependActivity(state.activities, kind, subject),
+        })),
       markObjectDiscovered: (slug) => {
+        if (get().discoveredObjects.includes(slug)) return;
         set((state) => ({
           discoveredObjects: uniqueAdd(state.discoveredObjects, slug),
+          activities: prependActivity(
+            state.activities,
+            "object-discovered",
+            slug,
+          ),
+          completedQuestSteps:
+            slug === "moon"
+              ? uniqueAdd(state.completedQuestSteps, "moon-atlas")
+              : state.completedQuestSteps,
         }));
         get().pushToast({
           tone: "success",
           title: "Discovery recorded",
-          description: "Your explorer progress was updated locally.",
+          description: "Progress is stored locally.",
         });
       },
       toggleSavedObject: (slug) => {
-        set((state) => ({ savedObjects: toggle(state.savedObjects, slug) }));
+        const isSaving = !get().savedObjects.includes(slug);
+        set((state) => ({
+          savedObjects: toggle(state.savedObjects, slug),
+          activities: isSaving
+            ? prependActivity(state.activities, "object-saved", slug)
+            : state.activities,
+        }));
         get().pushToast({ tone: "success", title: "Object library updated" });
       },
       toggleSavedMission: (slug) => {
-        set((state) => ({ savedMissions: toggle(state.savedMissions, slug) }));
+        const isSaving = !get().savedMissions.includes(slug);
+        set((state) => ({
+          savedMissions: toggle(state.savedMissions, slug),
+          activities: isSaving
+            ? prependActivity(state.activities, "mission-saved", slug)
+            : state.activities,
+        }));
         get().pushToast({ tone: "success", title: "Mission archive updated" });
       },
       saveSimulation: (name) => {
-        set((state) => ({ savedSimulations: uniqueAdd(state.savedSimulations, name) }));
+        set((state) => ({
+          savedSimulations: uniqueAdd(state.savedSimulations, name),
+          activities: prependActivity(
+            state.activities,
+            "simulation-saved",
+            name,
+          ),
+          completedQuestSteps:
+            name === "Orbit Builder"
+              ? uniqueAdd(
+                  uniqueAdd(state.completedQuestSteps, "orbit-builder"),
+                  "save-experiment",
+                )
+              : state.completedQuestSteps,
+        }));
         get().pushToast({
           tone: "success",
           title: "Simulation saved",
-          description: `${name} is now part of your local experiment log.`,
+          description: `${name} is in your local experiment log.`,
         });
       },
       completeQuestStep: (id) => {
+        if (get().completedQuestSteps.includes(id)) return;
         set((state) => ({
           completedQuestSteps: uniqueAdd(state.completedQuestSteps, id),
+          activities: prependActivity(state.activities, "quest-step", id),
         }));
         get().pushToast({
           tone: "success",
           title: "Quest checkpoint complete",
-          description: "Progress is stored in local demo mode.",
+          description: "Progress is stored locally.",
         });
       },
       addNotebookEntry: (draft) => {
         const entry = createNotebookEntry(draft);
-        set((state) => ({ notebookEntries: [entry, ...state.notebookEntries] }));
+        const linkedMoon = draft.linkedItem?.toLowerCase().includes("moon");
+        set((state) => ({
+          notebookEntries: [entry, ...state.notebookEntries],
+          activities: prependActivity(
+            state.activities,
+            "notebook-created",
+            entry.title,
+          ),
+          completedQuestSteps: linkedMoon
+            ? uniqueAdd(state.completedQuestSteps, "moon-note")
+            : state.completedQuestSteps,
+        }));
         get().pushToast({
           tone: "success",
           title: "Notebook entry saved",
-          description: "The note is stored locally in this browser.",
+          description: "The note stays in this browser.",
         });
         return entry;
       },
@@ -176,18 +287,18 @@ export const useAstraStore = create<AstraState>()(
         get().pushToast({ tone: "info", title: "Notebook entry deleted" });
       },
       importNotebookEntries: (entries) => {
-        set({ notebookEntries: entries });
+        set({ notebookEntries: entries.slice(0, 500) });
         get().pushToast({
           tone: "success",
           title: "Notebook imported",
-          description: "Imported entries replaced the local notebook set.",
+          description: "The validated import replaced your local notebook.",
         });
       },
       resetLocalData: () => {
         set({
           hasSeenIntro: false,
           explorerName: "Astra Explorer",
-          streak: 1,
+          activities: [],
           discoveredObjects: [],
           savedObjects: [],
           savedMissions: [],
@@ -199,27 +310,37 @@ export const useAstraStore = create<AstraState>()(
         });
         get().pushToast({
           tone: "info",
-          title: "Local demo data reset",
-          description: "AstraSetu is back to its seeded first-run state.",
+          title: "Local data reset",
+          description: "AstraSetu returned to its first-run state.",
         });
       },
       pushToast: (toast) => {
-        const id = makeToastId();
+        const id = makeId();
         set((state) => ({
           toasts: [{ ...toast, id }, ...state.toasts].slice(0, 4),
         }));
       },
-      removeToast: (id) => {
-        set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
-      },
+      removeToast: (id) =>
+        set((state) => ({
+          toasts: state.toasts.filter((toast) => toast.id !== id),
+        })),
     }),
     {
       name: "astrasetu-local-state",
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persisted) => {
+        const prior = (persisted ?? {}) as Partial<AstraState>;
+        return {
+          ...prior,
+          activities: Array.isArray(prior.activities) ? prior.activities : [],
+          settings: { ...defaultSettings, ...(prior.settings ?? {}) },
+        } as AstraState;
+      },
       partialize: (state) => ({
         hasSeenIntro: state.hasSeenIntro,
         explorerName: state.explorerName,
-        streak: state.streak,
+        activities: state.activities,
         discoveredObjects: state.discoveredObjects,
         savedObjects: state.savedObjects,
         savedMissions: state.savedMissions,

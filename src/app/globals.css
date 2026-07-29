@@ -302,9 +302,68 @@ body::before {
   text-transform: uppercase;
 }
 
+.instrument-label {
+  color: var(--muted-starlight);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.command-timeline-row {
+  position: relative;
+}
+
+.command-timeline-row::before {
+  content: "";
+  position: absolute;
+  left: 8.18rem;
+  top: 4.3rem;
+  bottom: -1.3rem;
+  width: 1px;
+  background: linear-gradient(var(--orbit-blue), transparent);
+  opacity: 0.2;
+}
+
+.high-contrast-mode .glass-panel,
+.high-contrast-mode .observatory-frame,
+.high-contrast-mode .telemetry-panel {
+  border-color: rgba(234, 244, 255, 0.38);
+  background-color: rgba(2, 5, 14, 0.96);
+}
+
+.observer-red-mode {
+  --starlight: #ffd1d1;
+  --muted-starlight: #d58c8c;
+  --orbit-blue: #ff5f5f;
+  --aurora-mint: #ff7777;
+  --solar-gold: #ff9d83;
+}
+
+.observer-red-mode canvas {
+  opacity: 0.04;
+}
+
+.observer-red-mode .observatory-frame,
+.observer-red-mode .telemetry-panel {
+  border-color: rgba(255, 82, 82, 0.24);
+  background: rgba(12, 1, 1, 0.94);
+  box-shadow: none;
+}
+
+@media (max-width: 639px) {
+  .command-timeline-row::before {
+    display: none;
+  }
+}
+
 .range-control {
   width: 100%;
   accent-color: var(--aurora-mint);
+}
+
+.simulation-paused * {
+  animation-play-state: paused !important;
 }
 
 .star-map-node {

@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, Save, Sparkles } from "lucide-react";
+import { BookOpen, Gauge, Pause, Play, RotateCcw, Save, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { OrbitPreview, TransitChart } from "@/components/charts/simulation-visuals";
@@ -46,7 +46,11 @@ export function SimulationLab({ initialSimulation }: { initialSimulation?: strin
   const [gravityA, setGravityA] = useState(4);
   const [gravityB, setGravityB] = useState(2);
   const [separation, setSeparation] = useState(4);
+  const [playing, setPlaying] = useState(true);
+  const [timeScale, setTimeScale] = useState(1);
+  const [comparison, setComparison] = useState(false);
   const saveSimulation = useAstraStore((state) => state.saveSimulation);
+  const addNotebookEntry = useAstraStore((state) => state.addNotebookEntry);
 
   const orbitInput = { centralMassEarths: mass, distanceEarthRadii: distance, velocityKms: velocity };
   const orbitLabel = classifyOrbit(orbitInput);
@@ -74,6 +78,35 @@ export function SimulationLab({ initialSimulation }: { initialSimulation?: strin
     setGravityA(4);
     setGravityB(2);
     setSeparation(4);
+  }
+
+  function applyPreset() {
+    if (active === "Orbit Builder") {
+      setMass(1); setDistance(3.6); setVelocity(7.4);
+    } else if (active === "Exoplanet Transit Lab") {
+      setStarRadius(0.7); setPlanetRadius(7.5); setPeriod(4.2);
+    } else if (active === "Gravity Forge") {
+      setGravityA(8); setGravityB(3); setSeparation(2.5);
+    } else if (active === "Gravitational Lens Lab") {
+      setAlignment(4); setLensMass(16);
+    } else {
+      setStellarMass(8);
+    }
+  }
+
+  function sendToNotebook() {
+    addNotebookEntry({
+      title: `${active} experiment`,
+      body: `Educational simulation snapshot.\n\nTime scale: ${timeScale}x\nComparison: ${comparison ? "enabled" : "disabled"}\nResult: ${
+        active === "Orbit Builder" ? orbitLabel
+          : active === "Exoplanet Transit Lab" ? `${formatNumber(transitDepth, 3)}% transit depth`
+            : active === "Gravity Forge" ? `${formatNumber(force, 2)} force index`
+              : active === "Gravitational Lens Lab" ? `${formatNumber(lens, 2)}x amplification`
+                : `${formatNumber(lifetime, 1)} billion-year model`
+      }`,
+      tags: "simulation, educational-model",
+      linkedItem: active,
+    });
   }
 
   return (
@@ -106,7 +139,22 @@ export function SimulationLab({ initialSimulation }: { initialSimulation?: strin
         ))}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_.42fr]">
+      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-[1.2rem] border border-white/10 bg-black/15 p-3">
+        <button className="inline-flex min-h-11 items-center gap-2 rounded-full border border-aurora/30 px-4 text-sm font-semibold text-aurora" onClick={() => setPlaying((value) => !value)} type="button">
+          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />} {playing ? "Pause model" : "Play model"}
+        </button>
+        <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 px-4 text-sm text-slate-300">
+          <Gauge className="h-4 w-4 text-orbit" /> Time
+          <select className="bg-transparent font-semibold text-white" value={timeScale} onChange={(event) => setTimeScale(Number(event.target.value))}>
+            <option className="bg-[#071022]" value={0.25}>0.25x</option><option className="bg-[#071022]" value={1}>1x</option><option className="bg-[#071022]" value={4}>4x</option><option className="bg-[#071022]" value={16}>16x</option>
+          </select>
+        </label>
+        <button className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-slate-300" onClick={applyPreset} type="button">Apply teaching preset</button>
+        <button className={comparison ? "min-h-11 rounded-full border border-solar/40 bg-solar/10 px-4 text-sm font-semibold text-solar" : "min-h-11 rounded-full border border-white/10 px-4 text-sm font-semibold text-slate-300"} onClick={() => setComparison((value) => !value)} type="button">Compare baseline</button>
+        <button className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/10 px-4 text-sm font-semibold text-slate-300" onClick={sendToNotebook} type="button"><BookOpen className="h-4 w-4" /> Notebook handoff</button>
+      </div>
+
+      <div className={`grid gap-5 xl:grid-cols-[1fr_.42fr] ${playing ? "" : "simulation-paused"}`}>
         <section className="grid gap-5">
           <HologramPanel>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

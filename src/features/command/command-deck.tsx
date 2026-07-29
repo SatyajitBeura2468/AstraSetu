@@ -1,397 +1,344 @@
 "use client";
 
 import {
-  ArrowRight,
-  CalendarDays,
-  CircleDotDashed,
-  Clock3,
+  ArrowUpRight,
+  CloudMoon,
   Compass,
-  Database,
-  FlaskConical,
+  LoaderCircle,
   MapPin,
   Moon,
-  Orbit,
-  Radar,
+  Radio,
+  RefreshCw,
+  Rocket,
   Satellite,
-  Sparkles,
-  Target,
+  SunMedium,
+  Telescope,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { SkyDome } from "@/components/charts/simulation-visuals";
-import { TrajectoryVisual } from "@/components/charts/trajectory-visual";
-import { CosmicButton } from "@/components/ui/cosmic-button";
-import { DataStatusIndicator } from "@/components/ui/data-status-indicator";
 import {
-  commandHelp,
-  getDailyBriefing,
-  getDailyObject,
-  getFeaturedMission,
-  simulationKinds,
-} from "@/data/astrasetu";
-import { skyPlanner } from "@/lib/sky";
-import { useAstraStore } from "@/store/astra-store";
+  DataLoadingState,
+  FreshnessBadge,
+  LastUpdated,
+  LivingDataNotice,
+  ProviderRail,
+} from "@/components/data/provider-ui";
+import { PageHeader } from "@/components/core/page-header";
+import { CosmicButton } from "@/components/ui/cosmic-button";
+import { useLivingData } from "@/hooks/use-living-data";
+import { calculateActivityStreak, useAstraStore } from "@/store/astra-store";
+import type { DataEnvelope } from "@/types/data-envelope";
+import type { CommandSnapshot } from "@/types/live-domain";
 
-const stableInitialDate = new Date("2026-06-25T00:00:00.000Z");
+function formatTime(value?: string, timeZone?: string) {
+  if (!value) return "Not supplied";
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(value));
+}
 
-const simulationThumbs: Record<string, "gravity" | "orbit" | "transit" | "lens" | "stellar"> = {
-  "Gravity Forge": "gravity",
-  "Orbit Builder": "orbit",
-  "Exoplanet Transit Lab": "transit",
-  "Gravitational Lens Lab": "lens",
-  "Stellar Evolution Explorer": "stellar",
-};
-
-type StatIcon = typeof Target;
-
-function TopTelemetry({
-  now,
-  mounted,
-  observer,
+function TimelineRow({
+  time,
+  title,
+  description,
+  href,
+  icon: Icon,
+  envelope,
+  accent = "text-orbit",
 }: {
-  now: Date;
-  mounted: boolean;
-  observer: string;
+  time: string;
+  title: string;
+  description: string;
+  href: string;
+  icon: typeof Moon;
+  envelope: DataEnvelope<unknown>;
+  accent?: string;
 }) {
-  const status = [
-    {
-      icon: CalendarDays,
-      label: "Today",
-      value: mounted ? now.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Syncing",
-    },
-    {
-      icon: Clock3,
-      label: "Local time",
-      value: mounted ? now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "Syncing",
-    },
-    { icon: MapPin, label: "Observer", value: observer },
-    { icon: Sparkles, label: "System", value: "Nominal" },
-    { icon: Database, label: "Data", value: "Demo + local calculation" },
-  ];
-
   return (
-    <section className="observatory-frame mb-4 grid gap-3 rounded-[1.45rem] p-3 md:grid-cols-5" aria-label="Command telemetry">
-      {status.map((item) => {
-        const Icon = item.icon;
-        return (
-          <div key={item.label} className="telemetry-panel rounded-2xl p-3">
-            <div className="flex items-center gap-2 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-slate-400">
-              <Icon className="h-4 w-4 text-aurora" aria-hidden />
-              {item.label}
-            </div>
-            <p className="mt-2 truncate text-sm font-semibold text-starlight">{item.value}</p>
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
-function BriefingVisual({ object }: { object: string }) {
-  return (
-    <div className="relative min-h-[23rem] overflow-hidden rounded-[1.45rem] border border-white/10 bg-[#030714]">
-      <div className="absolute inset-0 star-noise opacity-80" aria-hidden />
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1a1730] via-[#10172e] to-transparent" aria-hidden />
-      <div className="absolute inset-x-0 bottom-16 h-24 bg-[radial-gradient(ellipse_at_center,rgba(255,209,102,.44),rgba(255,122,107,.12)_30%,transparent_64%)]" aria-hidden />
-      <div className="absolute bottom-16 left-0 right-0 h-px bg-solar/45" aria-hidden />
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 720 420" aria-hidden>
-        <path d="M96 305 C 218 215, 358 168, 570 116" fill="none" stroke="rgba(143,211,255,.32)" strokeDasharray="7 8" />
-        <path d="M444 128 L582 116 L506 210 Z" fill="none" stroke="rgba(255,209,102,.45)" />
-        <path d="M506 168 A42 42 0 0 1 506 210" fill="none" stroke="#FFD166" strokeWidth="3" />
-        <circle cx="582" cy="116" r="5" fill="#EAF4FF" />
-        <circle cx="444" cy="128" r="4" fill="#67E8D0" />
-        <circle cx="360" cy="270" r="6" fill="#FFD166" />
-        <text x="594" y="112" fill="#EAF4FF" fontSize="13">{object}</text>
-        <text x="344" y="292" fill="#FFD166" fontSize="13">Sun</text>
-      </svg>
-      <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#071022]/82 p-3 backdrop-blur">
-        <span className="text-xs font-semibold text-slate-300">View: Bhawanipatna, Odisha</span>
-        <span className="status-chip">Angle model</span>
+    <article className="command-timeline-row grid gap-3 border-b border-white/[0.08] py-5 last:border-0 sm:grid-cols-[7rem_2.5rem_1fr_auto] sm:items-start">
+      <time className="pt-1 font-mono text-xs uppercase tracking-[0.12em] text-slate-500">
+        {time}
+      </time>
+      <div className={`grid h-10 w-10 place-items-center rounded-full border border-current/25 bg-current/[0.07] ${accent}`}>
+        <Icon className="h-4 w-4" aria-hidden />
       </div>
-    </div>
-  );
-}
-
-function SimulationThumbnail({ kind }: { kind: "gravity" | "orbit" | "transit" | "lens" | "stellar" }) {
-  if (kind === "transit") {
-    return (
-      <svg className="h-full w-full" viewBox="0 0 220 110" aria-hidden>
-        <path d="M8 48 L54 48 C72 48 76 78 100 78 L142 78 C166 78 170 48 212 48" fill="none" stroke="#FFD166" strokeWidth="3" />
-        {[20, 50, 80, 110, 140, 170, 200].map((x) => <circle key={x} cx={x} cy={x > 75 && x < 155 ? 78 : 48} r="3" fill="#FFD166" />)}
-      </svg>
-    );
-  }
-
-  if (kind === "lens") {
-    return (
-      <div className="relative h-full w-full">
-        <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-orbit/35 bg-orbit/10" />
-        <div className="absolute left-1/2 top-1/2 h-16 w-44 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-aurora/45" />
-        <div className="absolute left-1/2 top-1/2 h-44 w-16 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-solar/35" />
-      </div>
-    );
-  }
-
-  if (kind === "stellar") {
-    return (
-      <div className="relative grid h-full place-items-center">
-        <div className="h-20 w-20 rounded-full bg-solar shadow-[0_0_54px_rgba(255,209,102,.42)]" />
-        <div className="absolute h-32 w-32 rounded-full border border-solar/18" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative h-full w-full">
-      <div className="absolute inset-0 star-noise opacity-80" />
-      <div className="absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-solar/90 shadow-[0_0_40px_rgba(255,209,102,.32)]" />
-      <div className="absolute left-1/2 top-1/2 h-24 w-44 -translate-x-1/2 -translate-y-1/2 rotate-[-16deg] rounded-[50%] border border-solar/55" />
-      <div className="absolute left-[68%] top-[42%] h-5 w-5 rounded-full bg-aurora shadow-[0_0_26px_rgba(103,232,208,.42)]" />
-    </div>
-  );
-}
-
-function SimulationDock() {
-  return (
-    <section className="observatory-frame rounded-[1.45rem] p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-orbit">Quick launch simulation dock</p>
-          <h2 className="mt-2 font-display text-2xl font-semibold text-white">Experiment lanes</h2>
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-display text-lg font-semibold text-white">{title}</h3>
+          <FreshnessBadge envelope={envelope} compact />
         </div>
-        <FlaskConical className="h-6 w-6 text-solar" aria-hidden />
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+          {description}
+        </p>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {simulationKinds.map((simulation) => (
-          <Link
-            key={simulation}
-            className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] transition hover:-translate-y-1 hover:border-aurora/35 hover:bg-aurora/10"
-            href={`/lab?sim=${encodeURIComponent(simulation.toLowerCase())}`}
-          >
-            <div className="relative h-28 overflow-hidden bg-[#040815]">
-              <SimulationThumbnail kind={simulationThumbs[simulation]} />
-            </div>
-            <div className="p-3">
-              <p className="font-semibold text-starlight">{simulation}</p>
-              <p className="mt-1 text-xs text-slate-400">Open model <ArrowRight className="inline h-3 w-3 transition group-hover:translate-x-1" aria-hidden /></p>
-            </div>
-          </Link>
-        ))}
+      <Link
+        className="inline-flex min-h-11 items-center gap-2 self-center text-sm font-semibold text-orbit transition hover:text-white"
+        href={href}
+      >
+        Inspect <ArrowUpRight className="h-4 w-4" />
+      </Link>
+    </article>
+  );
+}
+
+function NowStrip({
+  command,
+  envelope,
+  clock,
+  refreshing,
+  onRefresh,
+}: {
+  command: CommandSnapshot;
+  envelope: DataEnvelope<CommandSnapshot>;
+  clock: Date;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const score = command.conditions.data.score;
+  const overall = command.providers.some((provider) => provider.state === "offline")
+    ? "Provider fallback"
+    : command.providers.some((provider) => provider.state === "degraded")
+      ? "Partly degraded"
+      : "Sources healthy";
+  return (
+    <section className="observatory-frame overflow-hidden rounded-[1.6rem]">
+      <div className="grid gap-px bg-white/[0.08] sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_.7fr_1fr_auto]">
+        <div className="bg-[#071022]/95 p-4">
+          <p className="instrument-label">Observer time</p>
+          <p className="mt-2 font-mono text-xl text-white" aria-live="off">
+            {clock.toLocaleTimeString("en-IN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+              timeZone: command.sky.data.observer.timeZone,
+            })}
+          </p>
+        </div>
+        <div className="bg-[#071022]/95 p-4">
+          <p className="instrument-label">Station</p>
+          <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-white">
+            <MapPin className="h-4 w-4 text-aurora" />
+            {command.generatedFor.label}
+          </p>
+        </div>
+        <div className="bg-[#071022]/95 p-4">
+          <p className="instrument-label">Sky score</p>
+          <p className="mt-2 font-mono text-xl text-aurora">{score}/100</p>
+        </div>
+        <div className="bg-[#071022]/95 p-4">
+          <p className="instrument-label">Network</p>
+          <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-white">
+            <span className={`h-2 w-2 rounded-full ${overall === "Sources healthy" ? "bg-aurora" : "bg-solar"}`} />
+            {overall}
+          </p>
+        </div>
+        <button
+          className="flex min-h-16 items-center justify-center gap-2 bg-orbit/10 px-5 text-sm font-semibold text-orbit transition hover:bg-orbit/20 hover:text-white disabled:opacity-50"
+          disabled={refreshing}
+          onClick={onRefresh}
+          type="button"
+        >
+          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
+      </div>
+      <div className="flex flex-col gap-3 border-t border-white/[0.08] bg-black/15 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <ProviderRail providers={command.providers} />
+        <p className="text-xs text-slate-500">
+          Deck assembled <LastUpdated at={envelope.fetchedAt} />
+        </p>
       </div>
     </section>
   );
 }
 
 export function CommandDeck() {
-  const [now, setNow] = useState(stableInitialDate);
-  const [mounted, setMounted] = useState(false);
+  const { data, envelope, error, isLoading, isRefreshing, refresh } =
+    useLivingData();
+  const [clock, setClock] = useState(() => new Date());
   const explorerName = useAstraStore((state) => state.explorerName);
-  const streak = useAstraStore((state) => state.streak);
-  const discoveries = useAstraStore((state) => state.discoveredObjects.length);
-  const savedSimulations = useAstraStore((state) => state.savedSimulations.length);
-  const completedSteps = useAstraStore((state) => state.completedQuestSteps.length);
-  const settings = useAstraStore((state) => state.settings);
-  const briefing = useMemo(() => getDailyBriefing(now), [now]);
-  const object = useMemo(() => getDailyObject(now), [now]);
-  const mission = useMemo(() => getFeaturedMission(now), [now]);
-  const sky = useMemo(
-    () => skyPlanner(now, {
-      label: settings.observerLabel,
-      latitude: settings.latitude,
-      longitude: settings.longitude,
-    }),
-    [now, settings.latitude, settings.longitude, settings.observerLabel],
-  );
-  const explorerStats: Array<{ label: string; value: string | number; icon: StatIcon }> = [
-    { label: "Streak", value: `${streak} day${streak === 1 ? "" : "s"}`, icon: Target },
-    { label: "Objects discovered", value: discoveries, icon: Orbit },
-    { label: "Simulations saved", value: savedSimulations, icon: FlaskConical },
-    { label: "Quest steps", value: completedSteps, icon: Radar },
-  ];
+  const activities = useAstraStore((state) => state.activities);
+  const notebookEntries = useAstraStore((state) => state.notebookEntries);
+  const streak = calculateActivityStreak(activities);
 
   useEffect(() => {
-    setMounted(true);
-    setNow(new Date());
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const recentActivity = activities[0];
+  const launch = data?.launches.data[0];
+  const satellitePass = data?.satellites.data.find((item) => item.nextPass);
+  const target = data?.sky.data.suggestedTarget;
+  const timeline = useMemo(() => {
+    if (!data) return [];
+    return [
+      {
+        time: formatTime(data.sky.data.twilight.nextTransition?.at, data.sky.data.observer.timeZone),
+        title: data.sky.data.twilight.nextTransition?.label ?? "Sky transition",
+        description: `${data.conditions.data.summary} The weighted observing score is ${data.conditions.data.score}/100.`,
+        href: "/observatory",
+        icon: SunMedium,
+        envelope: data.conditions as DataEnvelope<unknown>,
+        accent: "text-solar",
+      },
+      {
+        time: launch ? formatTime(launch.windowStart, data.sky.data.observer.timeZone) : "Awaiting",
+        title: launch?.name ?? "Launch provider has no scheduled result",
+        description: launch
+          ? `${launch.agency} · ${launch.scheduleState.replace(/-/g, " ")} · ${launch.pad}.`
+          : data.launches.warning ?? "The provider returned no upcoming launch record.",
+        href: "/missions",
+        icon: Rocket,
+        envelope: data.launches as DataEnvelope<unknown>,
+        accent: "text-mars",
+      },
+      {
+        time: satellitePass?.nextPass
+          ? formatTime(satellitePass.nextPass.start, data.sky.data.observer.timeZone)
+          : "Geometry",
+        title: satellitePass ? `${satellitePass.name} pass` : "Satellite geometry",
+        description: satellitePass?.nextPass
+          ? `Peak elevation ${satellitePass.nextPass.maximumElevationDegrees.toFixed(0)}°. Visibility is not guaranteed; this pass is calculated from orbital elements.`
+          : "No above-horizon pass was found in the current scan window.",
+        href: "/observatory",
+        icon: Satellite,
+        envelope: data.satellites as DataEnvelope<unknown>,
+        accent: "text-aurora",
+      },
+      {
+        time: target?.bestWindow
+          ? formatTime(target.bestWindow.start, data.sky.data.observer.timeZone)
+          : "Tonight",
+        title: target ? `Observe ${target.name}` : "Calculated target unavailable",
+        description: target?.recommendation ?? "Try a new time or observer location.",
+        href: target ? `/atlas?object=${target.slug}` : "/atlas",
+        icon: Telescope,
+        envelope: data.sky as DataEnvelope<unknown>,
+        accent: "text-orbit",
+      },
+    ];
+  }, [data, launch, satellitePass, target]);
+
   return (
-    <div className="route-shell">
-      <header className="mb-3 grid gap-3 xl:grid-cols-[1fr_auto] xl:items-end">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="status-chip">Command Deck</span>
-            <span className="hidden text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 sm:inline">Local-first mission control</span>
-          </div>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-normal text-white md:text-5xl">
-            Command Deck
-          </h1>
-          <p className="mt-2 max-w-4xl text-base leading-7 text-slate-300">
-            A dense return surface for daily space-science context, mission pathways, local observatory planning, explorer progress, and launch-ready simulations.
-          </p>
-        </div>
-        <div className="observatory-frame hidden min-h-16 items-center gap-4 rounded-[1.35rem] p-3 sm:flex">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl border border-solar/25 bg-solar/10 text-solar">
-            <Orbit className="h-6 w-6" aria-hidden />
-          </div>
-          <p className="max-w-xs text-sm italic leading-6 text-slate-300">
-            The universe is under no obligation to make sense to us, so AstraSetu labels every data surface.
-          </p>
-        </div>
-      </header>
+    <div className="route-shell md:pl-24">
+      <PageHeader
+        title="Command Deck"
+        description={`A truthful, observer-aware flight plan for ${explorerName}. Every live-looking value carries its source and freshness.`}
+      >
+        <CosmicButton href="/observatory" variant="primary">
+          <Compass className="h-4 w-4" /> Plan tonight
+        </CosmicButton>
+      </PageHeader>
 
-      <TopTelemetry now={now} mounted={mounted} observer={settings.observerLabel} />
+      <LivingDataNotice
+        error={error}
+        fallback={data?.providers.some((provider) => provider.isFallback)}
+        onRetry={refresh}
+      />
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_.82fr_.62fr]">
-        <section className="observatory-frame overflow-hidden rounded-[1.45rem] p-4">
-          <div className="grid gap-5 lg:grid-cols-[0.72fr_1fr]">
-            <div className="flex flex-col justify-between">
-              <div>
-                <DataStatusIndicator status={briefing.status} />
-                <h2 className="mt-4 font-display text-3xl font-semibold text-white">
-                  {briefing.title}
-                </h2>
-                <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-orbit">Astronomy idea</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{briefing.idea}</p>
-                <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-solar">Why it matters</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{briefing.whyItMatters}</p>
-              </div>
-              <CosmicButton className="mt-5 w-fit" href={briefing.route} variant="secondary">
-                {briefing.actionLabel} <ArrowRight className="h-4 w-4" aria-hidden />
-              </CosmicButton>
-            </div>
-            <BriefingVisual object={briefing.object} />
-          </div>
-        </section>
+      {isLoading && !data ? (
+        <div className="mt-5"><DataLoadingState /></div>
+      ) : data && envelope ? (
+        <div className="mt-5 grid gap-5">
+          <NowStrip
+            command={data}
+            envelope={envelope}
+            clock={clock}
+            refreshing={isRefreshing}
+            onRefresh={refresh}
+          />
 
-        <section className="observatory-frame rounded-[1.45rem] p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <DataStatusIndicator status={mission.status} compact />
-              <h2 className="mt-3 font-display text-2xl font-semibold text-white">Featured mission</h2>
-              <p className="mt-1 text-sm text-slate-400">{mission.agency} / {mission.destination}</p>
-            </div>
-            <Satellite className="h-6 w-6 text-solar" aria-hidden />
-          </div>
-          <p className="mt-4 text-xl font-semibold text-starlight">{mission.name}</p>
-          <p className="mt-2 text-sm leading-6 text-slate-300">{mission.significance}</p>
-          <div className="mt-4">
-            <TrajectoryVisual mission={mission} />
-          </div>
-          <div className="mt-4 grid grid-cols-4 gap-2">
-            {mission.trajectory.slice(0, 4).map((point, index) => (
-              <div key={point.label} className="telemetry-panel rounded-xl p-2">
-                <p className="text-[0.64rem] font-bold uppercase tracking-[0.12em] text-slate-500">Stage {index + 1}</p>
-                <p className="mt-1 text-xs text-slate-200">{point.label}</p>
-              </div>
-            ))}
-          </div>
-          <CosmicButton className="mt-4 w-full" href={`/missions?mission=${mission.slug}`} variant="secondary">
-            View Mission Console <ArrowRight className="h-4 w-4" aria-hidden />
-          </CosmicButton>
-        </section>
-
-        <aside className="grid gap-4">
-          <section className="observatory-frame rounded-[1.45rem] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <DataStatusIndicator status="Local calculation" compact />
-                <h2 className="mt-3 font-display text-2xl font-semibold text-white">Tonight&apos;s Sky</h2>
-              </div>
-              <Moon className="h-6 w-6 text-solar" aria-hidden />
-            </div>
-            <div className="mt-4">
-              <SkyDome moonLabel={sky.moon.label} illumination={sky.moon.illumination} objects={sky.visibleObjects.slice(0, 3)} />
-            </div>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
-              Suggested target: <span className="font-semibold text-white">{sky.suggestedTarget.name}</span>
-            </p>
-            <CosmicButton className="mt-3 w-full" href="/observatory" variant="secondary">
-              Open Observatory
-            </CosmicButton>
-          </section>
-
-          <section className="observatory-frame rounded-[1.45rem] p-4">
-            <DataStatusIndicator status={object.status} compact />
-            <h2 className="mt-3 font-display text-2xl font-semibold text-white">Daily discovery</h2>
-            <div className="mt-4 flex gap-4">
-              <div
-                className="grid h-24 w-24 shrink-0 place-items-center rounded-[1.35rem] border border-white/10 bg-[#040815] shadow-[0_0_40px_rgba(91,167,255,.12)]"
-                style={{ color: object.color }}
-              >
-                <div className="h-14 w-14 rounded-full border border-current bg-current/20" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold text-white">{object.name}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{object.summary}</p>
-              </div>
-            </div>
-            <CosmicButton className="mt-4 w-full" href={`/atlas?object=${object.slug}`} variant="ghost">
-              Explore Object <ArrowRight className="h-4 w-4" aria-hidden />
-            </CosmicButton>
-          </section>
-        </aside>
-      </div>
-
-      <section className="mt-4 grid gap-4 xl:grid-cols-[1.08fr_.92fr]">
-        <div className="observatory-frame rounded-[1.45rem] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="grid h-16 w-16 place-items-center rounded-full border border-orbit/35 bg-orbit/10">
-                <CircleDotDashed className="h-8 w-8 text-orbit" aria-hidden />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Explorer progress</p>
-                <h2 className="mt-1 font-display text-2xl font-semibold text-white">{explorerName}</h2>
-              </div>
-            </div>
-            <CosmicButton href="/quests" variant="ghost">
-              View Quests <ArrowRight className="h-4 w-4" aria-hidden />
-            </CosmicButton>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-4">
-            {explorerStats.map(({ label, value, icon: StatIcon }) => {
-              return (
-                <div key={String(label)} className="telemetry-panel rounded-2xl p-4">
-                  <StatIcon className="h-5 w-5 text-solar" aria-hidden />
-                  <p className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{label}</p>
-                  <p className="mt-2 font-display text-3xl font-semibold text-white">{value}</p>
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <section className="observatory-frame rounded-[1.6rem] px-5 py-2 sm:px-7">
+              <div className="flex flex-col gap-2 border-b border-white/[0.08] py-5 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="instrument-label">Next sequence</p>
+                  <h2 className="mt-2 font-display text-2xl font-semibold text-white">
+                    Your observatory timeline
+                  </h2>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+                <p className="text-xs text-slate-500">Times use {data.sky.data.observer.timeZone}</p>
+              </div>
+              {timeline.map((item) => (
+                <TimelineRow key={`${item.title}-${item.time}`} {...item} />
+              ))}
+            </section>
 
-        <section className="observatory-frame rounded-[1.45rem] p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-orbit">Fast pathways</p>
-              <h2 className="mt-2 font-display text-2xl font-semibold text-white">Jump deeper</h2>
-            </div>
-            <Compass className="h-6 w-6 text-aurora" aria-hidden />
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {commandHelp.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.label} className="telemetry-panel rounded-2xl p-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                    <Icon className="h-4 w-4 text-aurora" aria-hidden />
-                    {item.label}
+            <aside className="grid content-start gap-4">
+              <section className="telemetry-panel rounded-[1.4rem] p-5">
+                <p className="instrument-label">Space environment</p>
+                <div className="mt-5 flex items-end justify-between">
+                  <div>
+                    <p className="font-mono text-4xl text-white">
+                      {data.spaceWeather.data.kp ?? "—"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">planetary Kp</p>
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">{item.value}</p>
+                  <Radio className="h-7 w-7 text-aurora" />
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      </section>
+                <p className="mt-4 text-sm leading-6 text-slate-300">
+                  {data.spaceWeather.data.interpretation}
+                </p>
+                <div className="mt-4"><FreshnessBadge envelope={data.spaceWeather as DataEnvelope<unknown>} /></div>
+              </section>
 
-      <div className="mt-4">
-        <SimulationDock />
-      </div>
+              <section className="telemetry-panel rounded-[1.4rem] p-5">
+                <p className="instrument-label">Explorer continuity</p>
+                <dl className="mt-4 grid grid-cols-2 gap-3">
+                  <div>
+                    <dt className="text-xs text-slate-500">Active streak</dt>
+                    <dd className="mt-1 font-mono text-2xl text-solar">{streak}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-slate-500">Notebook</dt>
+                    <dd className="mt-1 font-mono text-2xl text-white">{notebookEntries.length}</dd>
+                  </div>
+                </dl>
+                <p className="mt-4 text-sm leading-6 text-slate-300">
+                  {recentActivity
+                    ? `Latest: ${recentActivity.subject.replace(/-/g, " ")}.`
+                    : "Make a discovery or observation to begin a real activity streak."}
+                </p>
+                <Link className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-orbit" href="/notebook">
+                  Open local notebook <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </section>
+
+              <section className="rounded-[1.4rem] border border-orbit/20 bg-orbit/[0.07] p-5">
+                <div className="flex items-center gap-3">
+                  <CloudMoon className="h-5 w-5 text-orbit" />
+                  <p className="font-semibold text-white">Tonight at a glance</p>
+                </div>
+                <p className="mt-4 text-sm leading-6 text-slate-300">
+                  Moon {Math.round(data.sky.data.moon.illumination * 100)}% illuminated,
+                  {" "}{data.sky.data.moon.altitudeDegrees > 0 ? "above" : "below"} the horizon.
+                </p>
+                <p className="mt-2 text-sm text-slate-400">
+                  Best weather window: {data.conditions.data.bestWindow
+                    ? formatTime(data.conditions.data.bestWindow.start, data.sky.data.observer.timeZone)
+                    : "not identified"}.
+                </p>
+              </section>
+            </aside>
+          </div>
+        </div>
+      ) : (
+        <section className="mt-5 rounded-[1.6rem] border border-mars/25 bg-mars/[0.06] p-8 text-center">
+          <LoaderCircle className="mx-auto h-8 w-8 text-mars" />
+          <h2 className="mt-4 font-display text-2xl font-semibold">The deck could not assemble</h2>
+          <p className="mx-auto mt-2 max-w-lg text-slate-300">
+            Local calculation and provider fallback both failed. Retry without losing your local notebook or progress.
+          </p>
+          <button className="mt-5 font-semibold text-orbit" onClick={refresh} type="button">
+            Try again
+          </button>
+        </section>
+      )}
     </div>
   );
 }

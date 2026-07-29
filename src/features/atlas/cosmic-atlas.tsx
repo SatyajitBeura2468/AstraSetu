@@ -4,14 +4,17 @@ import { Bookmark, CheckCircle2, Filter, LinkIcon, Search, Sparkles } from "luci
 import { useEffect, useMemo, useState } from "react";
 
 import { ObjectField } from "@/components/charts/object-field";
+import { FreshnessBadge } from "@/components/data/provider-ui";
 import { PageHeader } from "@/components/core/page-header";
 import { CosmicButton } from "@/components/ui/cosmic-button";
 import { DataStatusIndicator } from "@/components/ui/data-status-indicator";
 import { HologramPanel } from "@/components/ui/hologram-panel";
-import { celestialObjects } from "@/data/astrasetu";
+import { celestialObjects, missions } from "@/data/astrasetu";
+import { useLivingData } from "@/hooks/use-living-data";
 import { cn } from "@/lib/utils";
 import { useAstraStore } from "@/store/astra-store";
 import type { CelestialType } from "@/types/domain";
+import type { DataEnvelope } from "@/types/data-envelope";
 
 const types: Array<CelestialType | "All"> = [
   "All",
@@ -25,6 +28,7 @@ const types: Array<CelestialType | "All"> = [
 ];
 
 export function CosmicAtlas({ initialObject }: { initialObject?: string }) {
+  const { data } = useLivingData();
   const [query, setQuery] = useState("");
   const [type, setType] = useState<CelestialType | "All">("All");
   const [selectedSlug, setSelectedSlug] = useState(initialObject ?? celestialObjects[0].slug);
@@ -52,6 +56,7 @@ export function CosmicAtlas({ initialObject }: { initialObject?: string }) {
 
   const selected =
     celestialObjects.find((object) => object.slug === selectedSlug) ?? filtered[0] ?? celestialObjects[0];
+  const observerContext = data?.sky.data.objects.find((object) => object.slug === selected.slug);
 
   return (
     <div className="route-shell">
@@ -140,10 +145,14 @@ export function CosmicAtlas({ initialObject }: { initialObject?: string }) {
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 {selected.relations.map((relation) => (
-                  <span key={relation} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-4 py-2 text-sm text-slate-200">
+                  <a
+                    key={relation}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-4 py-2 text-sm text-slate-200 transition hover:border-orbit/40 hover:text-white"
+                    href={missions.some((mission) => mission.name === relation) ? `/missions?mission=${relation.toLowerCase().replace(/\s+/g, "-")}` : `/atlas?object=${relation.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
                     <LinkIcon className="h-4 w-4 text-orbit" aria-hidden />
                     {relation}
-                  </span>
+                  </a>
                 ))}
               </div>
             </HologramPanel>
@@ -165,6 +174,18 @@ export function CosmicAtlas({ initialObject }: { initialObject?: string }) {
               />
             </div>
             <p className="mt-5 text-base leading-7 text-slate-200">{selected.summary}</p>
+            {observerContext && data ? (
+              <div className="mt-5 rounded-2xl border border-orbit/20 bg-orbit/[0.07] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-orbit">Observer context now</p>
+                  <FreshnessBadge envelope={data.sky as DataEnvelope<unknown>} compact />
+                </div>
+                <p className="mt-3 text-sm leading-6 text-slate-200">{observerContext.recommendation}</p>
+                <p className="mt-2 font-mono text-xs text-slate-400">
+                  {observerContext.altitudeDegrees?.toFixed(1) ?? "—"}° altitude · {observerContext.direction ?? "direction unavailable"} · score {observerContext.score}/100
+                </p>
+              </div>
+            ) : null}
             <div className="mt-5 grid gap-3">
               {[
                 ["Distance", selected.distance],
