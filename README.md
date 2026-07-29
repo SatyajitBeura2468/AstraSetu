@@ -1,6 +1,18 @@
-# AstraSetu
+<h1 align="center">AstraSetu</h1>
 
-AstraSetu is India's Interactive Space Science and Mission Exploration Platform. It is a local-first flagship web application for exploring celestial objects, Indian and global missions, educational simulations, night-sky planning, research notes, and learning quests.
+<p align="center">
+  AstraSetu is India's Interactive Space Science and Mission Exploration Platform. It is a local-first flagship web application for exploring celestial objects, Indian and global missions, educational simulations, night-sky planning, research notes, and learning quests.
+</p>
+
+<p align="center">
+  <a href="https://astra-setu.vercel.app">
+    <img src="https://img.shields.io/badge/Launch%20AstraSetu-Enter%20the%20Observatory-102A43?style=for-the-badge&logo=rocket&logoColor=white&labelColor=0B1828" alt="Launch AstraSetu — Enter the Observatory" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://astra-setu.vercel.app">https://astra-setu.vercel.app</a>
+</p>
 
 ## Core Features
 
@@ -66,11 +78,9 @@ CI runs install, lint, tests, and production build on pushes and pull requests t
 
 ## Deployment
 
-AstraSetu is Vercel-ready and does not require environment variables for version one.
+AstraSetu is publicly deployed on Vercel and available at [astra-setu.vercel.app](https://astra-setu.vercel.app). The production application uses the standard Next.js deployment workflow and requires no environment variables or secrets for version one.
 
-1. Import the repository into Vercel.
-2. Use the default Next.js build settings.
-3. Deploy. No secrets are required.
+Vercel builds and serves the application directly from the repository's `main` branch. The deployment can be opened at any time from the live application link above.
 
 ## Data Transparency
 
