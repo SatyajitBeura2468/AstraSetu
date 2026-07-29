@@ -139,7 +139,7 @@ function MissionOrbitScene({
         </Link>
       </div>
 
-      <div className="absolute left-5 top-[43%] z-10 max-w-[16rem] rounded-2xl border border-solar/25 bg-[#070b18]/72 p-4 shadow-astro backdrop-blur">
+      <div className="absolute left-5 top-[43%] z-10 hidden max-w-[16rem] rounded-2xl border border-solar/25 bg-[#070b18]/72 p-4 shadow-astro backdrop-blur sm:block">
         <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-solar">Seeded briefing</p>
         <p className="mt-2 text-sm leading-6 text-starlight">{fact}</p>
       </div>
@@ -153,7 +153,7 @@ function MissionOrbitScene({
             </div>
             <span className="rounded-full border border-aurora/35 bg-aurora/10 px-3 py-1 text-xs font-bold text-aurora">Historical path</span>
           </div>
-          <div className="mt-4 grid grid-cols-4 gap-2">
+          <div className="mt-4 hidden grid-cols-4 gap-2 sm:grid">
             {mission.trajectory.slice(0, 4).map((point, index) => (
               <div key={point.label} className="relative">
                 <div className={index < 3 ? "h-1 rounded-full bg-orbit" : "h-1 rounded-full bg-white/12"} />
